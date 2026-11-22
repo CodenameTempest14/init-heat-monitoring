@@ -2,6 +2,9 @@
 
 Newest first. One entry per session.
 
+## 2026-11-22 · s43
+Desktop, owner only. Short session. The owner says the enclosure is finished and ready for a classroom; P07-01 not ticked (no photo or drop test result yet). Listed what is needed before the trial: evidence for P07-01, the P06 entry criterion, init-test or live database, classroom Wi-Fi, room name, bank start, reference thermometer. Nothing built; paper unchanged. Talk about it next session.
+
 ## 2026-11-21 · s42 (continued, closed)
 Desktop, owner only. The owner printed the re-exported `lidfit` (2.4 mm pilot) and reports that it fits well, screws included (owner's word; photos to be sent later). D-052 to D-054 marked verified on that word; the full case (`base`, `lid`) is still not printed, so the cable snap neck and clips are only seen on the lidfit pieces. Paper: enclosure paragraph and the limits line updated (test pieces printed, full case not yet); `npm install` and Playwright Chromium installed on the desktop for the build. Pushed to `desktop-tempest` and `main`.
 
