@@ -2,6 +2,9 @@
 
 Newest first. One entry per session.
 
+## 2026-12-01 · s46 (laptop)
+Owner only. The owner asked to move test to live; after questions they kept the D-039 hold until 14 December and stayed on test. Read-only live migration check failed (`Invalid access token`: the read-only token in `.env` is expired or revoked); nothing touched on live. Paper: cover counts as I with no number, contents pages II and III, Arabic numbering from 1 on Chapter 1; the contents list the cover, contents and list pages; every contents entry is a clickable link (52). `.docx` three sections, PDF stamped by the new `paper/stamp-pagenumbers.py` (PyMuPDF). Rebuilt on the laptop; not opened in Word. Commits `dd3c6e4`, `af88502` and the close; push to `codenametempest14` approved. [Close report](phase-reports/phase-03-firmware/sessions/2026-12-01_s46_CLOSE.md).
+
 ## 2026-12-01 · s45 (laptop)
 Owner only. Planning, nothing built. The owner answered the s43 trial questions: start although P06 is 4/5, room name Grade 9, trial still at home, live database wanted but the D-039 hold stays, live move and one-week run start on 14 December 2026 with the bank at 100 %, P07-04 deferred, own hygrometer for P07-03. Wrote `documentation/specs/P07_TRIAL_PLAN.md` (DRAFT) and the step-by-step test-to-live migration; D-055 and D-056. Later: the owner asked for a Table of Contents and a separate List of Tables and Figures page in the paper; built (`paper/build.mjs`), .docx and .pdf rebuilt on the laptop. Waiting on the P07-01 photo and drop test, plan approval, and the "lift D-039" word.
 
