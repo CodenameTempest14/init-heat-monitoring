@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, ImageRun, PageBreak, Tab,
-  Footer, PageNumber, BorderStyle, ExternalHyperlink, TabStopType, LeaderType,
+  Footer, PageNumber, NumberFormat, BorderStyle, ExternalHyperlink, TabStopType, LeaderType,
 } from 'docx';
 import { blocks as bodyBlocks, figures, meta } from './content.mjs';
 
@@ -15,12 +15,15 @@ const OUT = fileURLToPath(new URL('./', import.meta.url));
 mkdirSync(OUT + 'build', { recursive: true });
 
 // Front matter: Table of Contents and List of Tables and Figures, each on its own page after the title page.
-const blocks = [...bodyBlocks];
-blocks.splice(blocks.findIndex((b) => b.t === 'pb') + 1, 0, { t: 'toc' }, { t: 'pb' }, { t: 'lot' }, { t: 'pb' });
+// 'sec' = start of a new section (new page, own page numbering): title (no number), front matter (roman), body (1, 2, 3 ...).
+const blocks = [bodyBlocks[0], { t: 'sec' }, { t: 'toc' }, { t: 'pb' }, { t: 'lot' }, { t: 'sec' }, ...bodyBlocks.slice(2)];
+if (bodyBlocks[0].t !== 'title' || bodyBlocks[1].t !== 'pb') throw new Error('content.mjs must start with the title block and a page break');
 const norm = (t) => String(t).replace(/\s+/g, ' ').trim();
 // Entries come from the blocks themselves, so they cannot drift from the body. `find` says how to spot the line in the PDF text.
 const entries = (() => {
-  const toc = [], tables = [], figs = []; let fn = 0;
+  // The front matter itself is listed first, with fixed roman numerals (cover = I, contents = II, list = III).
+  const toc = [{ text: 'Cover Page', level: 0, label: 'I' }, { text: 'Table of Contents', level: 0, label: 'II' }, { text: 'List of Tables and Figures', level: 0, label: 'III' }];
+  const tables = [], figs = []; let fn = 0;
   for (const b of bodyBlocks) {
     if (b.t === 'h1') toc.push({ text: b.y ? `${b.x}  ${b.y}` : b.x, level: 0, eq: norm(b.x) });
     else if (b.t === 'h2') toc.push({ text: b.x, level: /^\d+\.\d+\.\d+/.test(b.x) ? 2 : 1, sw: norm(b.x).slice(0, 40) });
@@ -39,11 +42,12 @@ const pageNumbers = (pdfPath) => {
   if (pages.findIndex((ls) => ls[0] === LOT_TITLE) !== start - 1) throw new Error('front matter is not exactly title + contents + list: it must stay one page each');
   let from = start;
   const where = (e) => {
-    for (let p = from; p < pages.length; p++) if (pages[p].some((l) => (e.eq ? l === e.eq : l.startsWith(e.sw)))) { from = p; return p + 1; }
+    // printed number: Arabic numbering starts at 1 on the Chapter 1 page (index `start`)
+    for (let p = from; p < pages.length; p++) if (pages[p].some((l) => (e.eq ? l === e.eq : l.startsWith(e.sw)))) { from = p; return p - start + 1; }
     throw new Error('not found in the PDF: ' + (e.eq || e.sw));
   };
   const out = new Map();
-  for (const e of entries.toc) out.set(e, where(e));
+  for (const e of entries.toc) if (!e.label) out.set(e, where(e));
   for (const e of [...entries.figs, ...entries.tables]) { from = start; out.set(e, where(e)); }
   return out;
 };
@@ -97,11 +101,13 @@ const tocLine = (e, pgNo, o = {}) => new Paragraph({
 });
 
 const buildAll = async (pg, pdfPath, docxPath) => {
-  const P = (e) => (pg ? pg.get(e) : '00');
-  const kids = [];
+  const P = (e) => (e.label ?? (pg ? pg.get(e) : '00'));
+  const secs = [[]]; // children of the three sections: title, front matter, body
+  let kids = secs[0];
   let figNo = 0;
   for (const b of blocks) {
     switch (b.t) {
+      case 'sec': kids = []; secs.push(kids); break;
       case 'title':
         kids.push(center(b.title, { bold: true, size: 32, before: 1400 }), center(b.sub, { bold: true, size: 28, after: 600 }),
           center(b.field, { bold: true, after: 900 }), center('Researchers:'), ...b.researchers.map((r) => center(r, { bold: true })),
@@ -148,11 +154,17 @@ const buildAll = async (pg, pdfPath, docxPath) => {
   const doc = new Document({
     creator: 'Init project', title: 'Init: Indoor Heat Index Tracker',
     styles: { default: { document: { run: { font: FONT, size: SZ } } } },
-    sections: [{
-      properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 } } },
-      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 20 })] })] }) },
-      children: kids,
-    }],
+    // Section 1: title page, no number. Section 2: contents pages, upper-case roman numerals (the title page counts as I, so they start at II).
+    // Section 3: the paper itself, Arabic numerals from 1 on Chapter 1.
+    sections: secs.map((children, i) => ({
+      properties: { page: {
+        size: { width: 12240, height: 15840 }, margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 },
+        ...(i === 1 ? { pageNumbers: { start: 2, formatType: NumberFormat.UPPER_ROMAN } } : {}),
+        ...(i === 2 ? { pageNumbers: { start: 1, formatType: NumberFormat.DECIMAL } } : {}),
+      } },
+      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: i === 0 ? [] : [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 20 })] })] }) },
+      children,
+    })),
   });
   writeFileSync(docxPath, await Packer.toBuffer(doc));
 
@@ -164,6 +176,7 @@ const buildAll = async (pg, pdfPath, docxPath) => {
     else if (b.t === 'toc') html += `<h1>${TOC_TITLE}</h1>` + entries.toc.map((e) => line(e, P(e), `l${e.level}`)).join('');
     else if (b.t === 'lot') html += `<h1>${LOT_TITLE}</h1><p class="sub">Tables</p>` + entries.tables.map((e) => line(e, P(e), 'l1')).join('') + '<p class="sub gap">Figures</p>' + entries.figs.map((e) => line(e, P(e), 'l1')).join('');
     else if (b.t === 'pb') html += '<div class="pb"></div>';
+    else if (b.t === 'sec') html += '<div class="pb"></div>'; // page numbers are stamped on afterwards (stamp-pagenumbers.py)
     else if (b.t === 'h1') html += `<h1>${esc(b.x)}${b.y ? '<br>' + esc(b.y) : ''}</h1>`;
     else if (b.t === 'h2') html += `<h2>${esc(b.x)}</h2>`;
     else if (b.t === 'p') html += `<p class="ind">${esc(b.x)}</p>`;
@@ -188,7 +201,9 @@ table{border-collapse:collapse;width:100%;font-size:10.5pt;line-height:1.15;marg
 figure{margin:6pt 0;text-align:center;break-inside:avoid}figure img{width:6.5in}figcaption{font-size:11pt;font-weight:700}`;
   const page = await browser.newPage();
   await page.setContent(`<html><head><meta charset="utf-8"><style>${css}</style></head><body>${html}</body></html>`);
-  await page.pdf({ path: pdfPath, format: 'Letter', margin: { top: '1in', bottom: '1in', left: '1in', right: '1in' }, printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: '<div style="font:10pt Times New Roman;width:100%;text-align:center"><span class="pageNumber"></span></div>' });
+  await page.pdf({ path: pdfPath, format: 'Letter', margin: { top: '1in', bottom: '1in', left: '1in', right: '1in' }, printBackground: true });
+  // Cover: counts as page i, no number shown. Contents pages: ii, iii. Chapter 1 onwards: 1, 2, 3 ... (Chromium cannot restart its page counter.)
+  if (pg) execFileSync('python', ['-I', OUT + 'stamp-pagenumbers.py', pdfPath, '3']); // 3 = cover + contents + list
   await page.close();
   return fn;
 };
