@@ -14,6 +14,8 @@ Analysis of Data, Ch. 4 Summary, References, Appendices).
 | `data/` | The 24 h run (P03-07) as JSON, from `fetch-data.mjs` (needs `.env`). |
 | `build.mjs` | `node paper/build.mjs` writes the .docx and .pdf. `build/` holds the figure PNGs (gitignored). |
 
+The build adds a **Table of Contents** page and a **List of Tables and Figures** page after the title page. Entries come from the headings, table captions and figures in `content.mjs`; the page numbers are read from a first PDF pass (`pdftotext` is needed), so they are the PDF's real numbers, and the build stops if they move. The .docx carries the same numbers; Word may paginate slightly differently, so check them in Word.
+
 Update the paper in the same session as any feature, hardware or data change, then rebuild both files.
 Researcher, coach and school names are left as `[...]` placeholders until the owner gives them.
 

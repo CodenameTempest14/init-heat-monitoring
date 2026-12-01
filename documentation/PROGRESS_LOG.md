@@ -3,7 +3,7 @@
 Newest first. One entry per session.
 
 ## 2026-12-01 · s45 (laptop)
-Owner only. Planning, nothing built. The owner answered the s43 trial questions: start although P06 is 4/5, room name Grade 9, trial still at home, live database wanted but the D-039 hold stays, live move and one-week run start on 14 December 2026 with the bank at 100 %, P07-04 deferred, own hygrometer for P07-03. Wrote `documentation/specs/P07_TRIAL_PLAN.md` (DRAFT) and the step-by-step test-to-live migration; D-055 and D-056. Paper unchanged. Waiting on the P07-01 photo and drop test, plan approval, and the "lift D-039" word.
+Owner only. Planning, nothing built. The owner answered the s43 trial questions: start although P06 is 4/5, room name Grade 9, trial still at home, live database wanted but the D-039 hold stays, live move and one-week run start on 14 December 2026 with the bank at 100 %, P07-04 deferred, own hygrometer for P07-03. Wrote `documentation/specs/P07_TRIAL_PLAN.md` (DRAFT) and the step-by-step test-to-live migration; D-055 and D-056. Later: the owner asked for a Table of Contents and a separate List of Tables and Figures page in the paper; built (`paper/build.mjs`), .docx and .pdf rebuilt on the laptop. Waiting on the P07-01 photo and drop test, plan approval, and the "lift D-039" word.
 
 ## 2026-11-22 · s43
 Desktop, owner only. Short session. The owner says the enclosure is finished and ready for a classroom; P07-01 not ticked (no photo or drop test result yet). Listed what is needed before the trial: evidence for P07-01, the P06 entry criterion, init-test or live database, classroom Wi-Fi, room name, bank start, reference thermometer. Nothing built; paper unchanged. Talk about it next session.

@@ -2,16 +2,51 @@
 // Short bond paper (Letter, 8.5 x 11 in), Times New Roman 12, 1.5 line spacing, 1 in margins.
 // Run: node paper/build.mjs   (needs `npm install` at the repo root and Playwright's Chromium)
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import {
-  Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, ImageRun, PageBreak,
-  Footer, PageNumber, BorderStyle, ExternalHyperlink,
+  Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, ImageRun, PageBreak, Tab,
+  Footer, PageNumber, BorderStyle, ExternalHyperlink, TabStopType, LeaderType,
 } from 'docx';
-import { blocks, figures, meta } from './content.mjs';
+import { blocks as bodyBlocks, figures, meta } from './content.mjs';
 
 const OUT = fileURLToPath(new URL('./', import.meta.url));
 mkdirSync(OUT + 'build', { recursive: true });
+
+// Front matter: Table of Contents and List of Tables and Figures, each on its own page after the title page.
+const blocks = [...bodyBlocks];
+blocks.splice(blocks.findIndex((b) => b.t === 'pb') + 1, 0, { t: 'toc' }, { t: 'pb' }, { t: 'lot' }, { t: 'pb' });
+const norm = (t) => String(t).replace(/\s+/g, ' ').trim();
+// Entries come from the blocks themselves, so they cannot drift from the body. `find` says how to spot the line in the PDF text.
+const entries = (() => {
+  const toc = [], tables = [], figs = []; let fn = 0;
+  for (const b of bodyBlocks) {
+    if (b.t === 'h1') toc.push({ text: b.y ? `${b.x}  ${b.y}` : b.x, level: 0, eq: norm(b.x) });
+    else if (b.t === 'h2') toc.push({ text: b.x, level: /^\d+\.\d+\.\d+/.test(b.x) ? 2 : 1, sw: norm(b.x).slice(0, 40) });
+    else if (b.t === 'refs') toc.push({ text: 'References', level: 0, eq: 'References' });
+    else if (b.t === 'table') tables.push({ text: b.cap, sw: norm(b.cap).slice(0, 30) });
+    else if (b.t === 'fig') { fn += 1; const t = `Figure ${fn}. ${figures[b.k].title}`; figs.push({ text: t, sw: norm(t).slice(0, 30) }); }
+  }
+  return { toc, tables, figs };
+})();
+const TOC_TITLE = 'Table of Contents', LOT_TITLE = 'List of Tables and Figures';
+// Page of each entry, read from a first PDF pass (so the numbers are the PDF's real ones).
+const pageNumbers = (pdfPath) => {
+  const pages = execFileSync('pdftotext', ['-layout', pdfPath, '-'], { encoding: 'utf8', maxBuffer: 1e8 }).split('\f').map((p) => p.split('\n').map(norm).filter(Boolean));
+  const start = pages.findIndex((ls) => ls.includes('Chapter 1'));
+  if (start < 0) throw new Error('Chapter 1 heading not found in the PDF');
+  if (pages.findIndex((ls) => ls[0] === LOT_TITLE) !== start - 1) throw new Error('front matter is not exactly title + contents + list: it must stay one page each');
+  let from = start;
+  const where = (e) => {
+    for (let p = from; p < pages.length; p++) if (pages[p].some((l) => (e.eq ? l === e.eq : l.startsWith(e.sw)))) { from = p; return p + 1; }
+    throw new Error('not found in the PDF: ' + (e.eq || e.sw));
+  };
+  const out = new Map();
+  for (const e of entries.toc) out.set(e, where(e));
+  for (const e of [...entries.figs, ...entries.tables]) { from = start; out.set(e, where(e)); }
+  return out;
+};
 
 // 1. diagrams -> PNG (docx needs bitmaps)
 const browser = await chromium.launch();
@@ -52,81 +87,118 @@ const cell = (t, o = {}) => new TableCell({
 });
 const TOTAL = 9360; // 6.5 in of text width in DXA
 
-const kids = [];
-let figNo = 0;
-for (const b of blocks) {
-  switch (b.t) {
-    case 'title':
-      kids.push(center(b.title, { bold: true, size: 32, before: 1400 }), center(b.sub, { bold: true, size: 28, after: 600 }),
-        center(b.field, { bold: true, after: 900 }), center('Researchers:'), ...b.researchers.map((r) => center(r, { bold: true })),
-        center('Adviser:', { before: 360 }), center(b.coach, { bold: true }), center(b.school, { before: 360 }), center(b.date, { before: 120 }));
-      break;
-    case 'pb': kids.push(new Paragraph({ children: [new PageBreak()] })); break;
-    case 'h1': kids.push(center(b.x, { bold: true, after: 0 }), center(b.y, { bold: true, after: 240 })); break;
-    case 'h2': kids.push(para(b.x, { bold: true, align: AlignmentType.LEFT, keepNext: true, before: 120 })); break;
-    case 'p': kids.push(para(b.x, { indent: { firstLine: 720 } })); break;
-    case 'ol': b.items.forEach((x, i) => kids.push(para(`${i + 1}. ${x}`, { indent: { left: 720, hanging: 360 } }))); break;
-    case 'ul': b.items.forEach((x) => kids.push(para(`•  ${x}`, { indent: { left: 720, hanging: 360 } }))); break;
-    case 'table': {
-      kids.push(para(b.cap, { bold: true, align: AlignmentType.LEFT, keepNext: true, before: 120, after: 60 }));
-      const n = b.head.length; const w0 = Math.floor(TOTAL / n);
-      kids.push(new Table({
-        width: { size: TOTAL, type: WidthType.DXA }, columnWidths: Array(n).fill(w0),
-        rows: [new TableRow({ tableHeader: true, children: b.head.map((h) => cell(h, { w: w0, head: true })) }),
-          ...b.rows.map((r) => new TableRow({ cantSplit: true, children: r.map((c) => cell(c, { w: w0 })) }))],
-      }), para('', { after: 120 }));
-      break;
-    }
-    case 'fig': {
-      const f = figures[b.k]; figNo += 1;
-      const wpx = 600; const hpx = Math.round((wpx * f.h) / f.w);
-      kids.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 120 }, children: [new ImageRun({ type: 'png', data: pngs[b.k], transformation: { width: wpx, height: hpx }, altText: { title: f.title, description: f.title, name: b.k } })] }),
-        center(`Figure ${figNo}. ${f.title}`, { bold: true, size: 22 }));
-      break;
-    }
-    case 'refs':
-      kids.push(center('References', { bold: true, after: 240 }));
-      b.items.forEach((x) => kids.push(para(refRuns(x), { align: AlignmentType.LEFT, indent: { left: 720, hanging: 360 } })));
-      break;
-  }
-}
-const doc = new Document({
-  creator: 'Init project', title: 'Init: Indoor Heat Index Tracker',
-  styles: { default: { document: { run: { font: FONT, size: SZ } } } },
-  sections: [{
-    properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 } } },
-    footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 20 })] })] }) },
-    children: kids,
-  }],
+// A contents line: text, dotted leader, page number (right tab in Word, flex leader in the PDF).
+const tocLine = (e, pgNo, o = {}) => new Paragraph({
+  alignment: AlignmentType.LEFT, keepLines: true,
+  spacing: { line: 276, before: o.before ?? 0, after: 40 },
+  indent: { left: 360 * (e.level ?? 0) + 360, hanging: 360, right: 700 },
+  tabStops: [{ type: TabStopType.RIGHT, position: TOTAL, leader: LeaderType.DOT }],
+  children: [run(e.text, { bold: e.level === 0 }), new TextRun({ children: [new Tab(), String(pgNo)], font: FONT, size: SZ })],
 });
-writeFileSync(OUT + 'Init_Research_Paper.docx', await Packer.toBuffer(doc));
 
-// 3. PDF from the same blocks (HTML rendered by Chromium)
-let html = '', fn = 0;
-for (const b of blocks) {
-  if (b.t === 'title') html += `<div class="c title"><p class="big">${esc(b.title)}</p><p class="mid">${esc(b.sub)}</p><p class="b sp">${esc(b.field)}</p><p>Researchers:</p>${b.researchers.map((r) => `<p class="b">${esc(r)}</p>`).join('')}<p class="sp2">Adviser:</p><p class="b">${esc(b.coach)}</p><p class="sp2">${esc(b.school)}</p><p>${esc(b.date)}</p></div>`;
-  else if (b.t === 'pb') html += '<div class="pb"></div>';
-  else if (b.t === 'h1') html += `<h1>${esc(b.x)}${b.y ? '<br>' + esc(b.y) : ''}</h1>`;
-  else if (b.t === 'h2') html += `<h2>${esc(b.x)}</h2>`;
-  else if (b.t === 'p') html += `<p class="ind">${esc(b.x)}</p>`;
-  else if (b.t === 'ol') html += '<div>' + b.items.map((x, i) => `<p class="li">${i + 1}. ${esc(x)}</p>`).join('') + '</div>';
-  else if (b.t === 'ul') html += '<div>' + b.items.map((x) => `<p class="li">•&nbsp; ${esc(x)}</p>`).join('') + '</div>';
-  else if (b.t === 'table') html += `<p class="cap">${esc(b.cap)}</p><table><thead><tr>${b.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  else if (b.t === 'fig') { fn += 1; html += `<figure><img src="data:image/png;base64,${pngs[b.k].toString('base64')}"><figcaption>Figure ${fn}. ${esc(figures[b.k].title)}</figcaption></figure>`; }
-  else if (b.t === 'refs') html += `<h1>References</h1>` + b.items.map((x) => `<p class="ref">•&nbsp; ${esc(x).replace(/(https?:\/\/\S+)/g, '<a href="$1">$1</a>')}</p>`).join('');
-}
-const css = `@page{size:8.5in 11in;margin:1in}
+const buildAll = async (pg, pdfPath, docxPath) => {
+  const P = (e) => (pg ? pg.get(e) : '00');
+  const kids = [];
+  let figNo = 0;
+  for (const b of blocks) {
+    switch (b.t) {
+      case 'title':
+        kids.push(center(b.title, { bold: true, size: 32, before: 1400 }), center(b.sub, { bold: true, size: 28, after: 600 }),
+          center(b.field, { bold: true, after: 900 }), center('Researchers:'), ...b.researchers.map((r) => center(r, { bold: true })),
+          center('Adviser:', { before: 360 }), center(b.coach, { bold: true }), center(b.school, { before: 360 }), center(b.date, { before: 120 }));
+        break;
+      case 'toc':
+        kids.push(center(TOC_TITLE, { bold: true, after: 240 }), ...entries.toc.map((e) => tocLine(e, P(e), { before: e.level === 0 ? 100 : 0 })));
+        break;
+      case 'lot':
+        kids.push(center(LOT_TITLE, { bold: true, after: 160 }), para('Tables', { bold: true, align: AlignmentType.LEFT, keepNext: true, after: 60 }),
+          ...entries.tables.map((e) => tocLine({ ...e, level: 0 }, P(e))),
+          para('Figures', { bold: true, align: AlignmentType.LEFT, keepNext: true, before: 200, after: 60 }),
+          ...entries.figs.map((e) => tocLine({ ...e, level: 0 }, P(e))));
+        break;
+      case 'pb': kids.push(new Paragraph({ children: [new PageBreak()] })); break;
+      case 'h1': kids.push(center(b.x, { bold: true, after: 0 }), center(b.y, { bold: true, after: 240 })); break;
+      case 'h2': kids.push(para(b.x, { bold: true, align: AlignmentType.LEFT, keepNext: true, before: 120 })); break;
+      case 'p': kids.push(para(b.x, { indent: { firstLine: 720 } })); break;
+      case 'ol': b.items.forEach((x, i) => kids.push(para(`${i + 1}. ${x}`, { indent: { left: 720, hanging: 360 } }))); break;
+      case 'ul': b.items.forEach((x) => kids.push(para(`•  ${x}`, { indent: { left: 720, hanging: 360 } }))); break;
+      case 'table': {
+        kids.push(para(b.cap, { bold: true, align: AlignmentType.LEFT, keepNext: true, before: 120, after: 60 }));
+        const n = b.head.length; const w0 = Math.floor(TOTAL / n);
+        kids.push(new Table({
+          width: { size: TOTAL, type: WidthType.DXA }, columnWidths: Array(n).fill(w0),
+          rows: [new TableRow({ tableHeader: true, children: b.head.map((h) => cell(h, { w: w0, head: true })) }),
+            ...b.rows.map((r) => new TableRow({ cantSplit: true, children: r.map((c) => cell(c, { w: w0 })) }))],
+        }), para('', { after: 120 }));
+        break;
+      }
+      case 'fig': {
+        const f = figures[b.k]; figNo += 1;
+        const wpx = 600; const hpx = Math.round((wpx * f.h) / f.w);
+        kids.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 120 }, children: [new ImageRun({ type: 'png', data: pngs[b.k], transformation: { width: wpx, height: hpx }, altText: { title: f.title, description: f.title, name: b.k } })] }),
+          center(`Figure ${figNo}. ${f.title}`, { bold: true, size: 22 }));
+        break;
+      }
+      case 'refs':
+        kids.push(center('References', { bold: true, after: 240 }));
+        b.items.forEach((x) => kids.push(para(refRuns(x), { align: AlignmentType.LEFT, indent: { left: 720, hanging: 360 } })));
+        break;
+    }
+  }
+  const doc = new Document({
+    creator: 'Init project', title: 'Init: Indoor Heat Index Tracker',
+    styles: { default: { document: { run: { font: FONT, size: SZ } } } },
+    sections: [{
+      properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 } } },
+      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 20 })] })] }) },
+      children: kids,
+    }],
+  });
+  writeFileSync(docxPath, await Packer.toBuffer(doc));
+
+  // PDF from the same blocks (HTML rendered by Chromium)
+  const line = (e, pgNo, cls = '') => `<div class="tl ${cls}"><span>${esc(e.text)}</span><i></i><b>${pgNo}</b></div>`;
+  let html = '', fn = 0;
+  for (const b of blocks) {
+    if (b.t === 'title') html += `<div class="c title"><p class="big">${esc(b.title)}</p><p class="mid">${esc(b.sub)}</p><p class="b sp">${esc(b.field)}</p><p>Researchers:</p>${b.researchers.map((r) => `<p class="b">${esc(r)}</p>`).join('')}<p class="sp2">Adviser:</p><p class="b">${esc(b.coach)}</p><p class="sp2">${esc(b.school)}</p><p>${esc(b.date)}</p></div>`;
+    else if (b.t === 'toc') html += `<h1>${TOC_TITLE}</h1>` + entries.toc.map((e) => line(e, P(e), `l${e.level}`)).join('');
+    else if (b.t === 'lot') html += `<h1>${LOT_TITLE}</h1><p class="sub">Tables</p>` + entries.tables.map((e) => line(e, P(e), 'l1')).join('') + '<p class="sub gap">Figures</p>' + entries.figs.map((e) => line(e, P(e), 'l1')).join('');
+    else if (b.t === 'pb') html += '<div class="pb"></div>';
+    else if (b.t === 'h1') html += `<h1>${esc(b.x)}${b.y ? '<br>' + esc(b.y) : ''}</h1>`;
+    else if (b.t === 'h2') html += `<h2>${esc(b.x)}</h2>`;
+    else if (b.t === 'p') html += `<p class="ind">${esc(b.x)}</p>`;
+    else if (b.t === 'ol') html += '<div>' + b.items.map((x, i) => `<p class="li">${i + 1}. ${esc(x)}</p>`).join('') + '</div>';
+    else if (b.t === 'ul') html += '<div>' + b.items.map((x) => `<p class="li">•&nbsp; ${esc(x)}</p>`).join('') + '</div>';
+    else if (b.t === 'table') html += `<p class="cap">${esc(b.cap)}</p><table><thead><tr>${b.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    else if (b.t === 'fig') { fn += 1; html += `<figure><img src="data:image/png;base64,${pngs[b.k].toString('base64')}"><figcaption>Figure ${fn}. ${esc(figures[b.k].title)}</figcaption></figure>`; }
+    else if (b.t === 'refs') html += `<h1>References</h1>` + b.items.map((x) => `<p class="ref">•&nbsp; ${esc(x).replace(/(https?:\/\/\S+)/g, '<a href="$1">$1</a>')}</p>`).join('');
+  }
+  const css = `@page{size:8.5in 11in;margin:1in}
 body{font:12pt/1.5 "Times New Roman",Times,serif;margin:0}
 p{margin:0 0 6pt;text-align:justify}.ind{text-indent:.5in}.c{text-align:center}.c p{text-align:center}
 .title .big{font-size:16pt;font-weight:700;margin-top:1.2in}.title .mid{font-size:14pt;font-weight:700}.b{font-weight:700}.sp{margin-top:.6in;margin-bottom:.5in}.sp2{margin-top:.25in}
 h1{font-size:12pt;text-align:center;margin:0 0 12pt}h2{font-size:12pt;margin:6pt 0 3pt;break-after:avoid}
 .li{margin-left:.5in;text-indent:-.25in}.ref{margin-left:.5in;text-indent:-.25in;text-align:left}.ref a{color:#0563C1;text-decoration:underline;word-break:break-all}
 .pb{break-after:page}
+.tl{display:flex;align-items:flex-end;line-height:1.15;margin:0 0 2pt}.tl span{padding-right:4pt;max-width:5.7in}.tl i{flex:1;border-bottom:1.5px dotted #000;margin:0 3pt 4pt;min-width:12pt}.tl b{font-weight:400}
+.tl.l0{font-weight:700;margin-top:5pt;padding-left:.25in}.tl.l0 b{font-weight:700}.tl.l1{padding-left:.5in}.tl.l2{padding-left:.75in}
+.sub{font-weight:700;text-align:left;margin:0 0 3pt}.sub.gap{margin-top:12pt}
 table{border-collapse:collapse;width:100%;font-size:10.5pt;line-height:1.15;margin-bottom:10pt}th,td{border:1px solid #000;padding:2pt 4pt;text-align:left;vertical-align:top}th{background:#e7e7e7}tr{break-inside:avoid}thead{display:table-header-group}
 .cap{font-weight:700;text-align:left;break-after:avoid;margin-bottom:3pt}
 figure{margin:6pt 0;text-align:center;break-inside:avoid}figure img{width:6.5in}figcaption{font-size:11pt;font-weight:700}`;
-const page = await browser.newPage();
-await page.setContent(`<html><head><meta charset="utf-8"><style>${css}</style></head><body>${html}</body></html>`);
-await page.pdf({ path: OUT + 'Init_Research_Paper.pdf', format: 'Letter', margin: { top: '1in', bottom: '1in', left: '1in', right: '1in' }, printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: '<div style="font:10pt Times New Roman;width:100%;text-align:center"><span class="pageNumber"></span></div>' });
+  const page = await browser.newPage();
+  await page.setContent(`<html><head><meta charset="utf-8"><style>${css}</style></head><body>${html}</body></html>`);
+  await page.pdf({ path: pdfPath, format: 'Letter', margin: { top: '1in', bottom: '1in', left: '1in', right: '1in' }, printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: '<div style="font:10pt Times New Roman;width:100%;text-align:center"><span class="pageNumber"></span></div>' });
+  await page.close();
+  return fn;
+};
+
+// Pass 1 finds where each heading, table and figure lands in the PDF; pass 2 writes the real page numbers into both files.
+await buildAll(null, OUT + 'build/pass1.pdf', OUT + 'build/pass1.docx');
+const pg = pageNumbers(OUT + 'build/pass1.pdf');
+const fn = await buildAll(pg, OUT + 'Init_Research_Paper.pdf', OUT + 'Init_Research_Paper.docx');
+const check = pageNumbers(OUT + 'Init_Research_Paper.pdf');
+const moved = [...pg].filter(([e, p]) => check.get(e) !== p);
+if (moved.length) throw new Error('page numbers moved between the two passes: ' + moved.map(([e]) => e.text).join('; '));
 await browser.close();
-console.log('built', meta.version, 'figures', fn);
+console.log('built', meta.version, 'figures', fn, 'contents entries', entries.toc.length, 'tables', entries.tables.length);
