@@ -14,20 +14,20 @@ import { blocks as bodyBlocks, figures, meta } from './content.mjs';
 const OUT = fileURLToPath(new URL('./', import.meta.url));
 mkdirSync(OUT + 'build', { recursive: true });
 
-// Front matter: Table of Contents and List of Tables and Figures, each on its own page after the title page.
+// Front matter: Table of Contents and List of Tables and List of Figures, each on its own page after the title page.
 // 'sec' = start of a new section (new page, own page numbering): title (no number), front matter (roman), body (1, 2, 3 ...).
-const blocks = [bodyBlocks[0], { t: 'sec' }, { t: 'toc' }, { t: 'pb' }, { t: 'lot' }, { t: 'sec' }, ...bodyBlocks.slice(2)];
+const blocks = [bodyBlocks[0], { t: 'sec' }, { t: 'toc' }, { t: 'pb' }, { t: 'lot' }, { t: 'pb' }, { t: 'lof' }, { t: 'sec' }, ...bodyBlocks.slice(2)];
 if (bodyBlocks[0].t !== 'title' || bodyBlocks[1].t !== 'pb') throw new Error('content.mjs must start with the title block and a page break');
 const norm = (t) => String(t).replace(/\s+/g, ' ').trim();
 // Entries come from the blocks themselves, so they cannot drift from the body. `find` says how to spot the line in the PDF text.
 const idOf = new Map();
 const entries = (() => {
-  // The front matter itself is listed first, with fixed roman numerals (cover = I, contents = II, list = III).
-  const toc = [{ text: 'Cover Page', level: 0, label: 'I' }, { text: 'Table of Contents', level: 0, label: 'II' }, { text: 'List of Tables and Figures', level: 0, label: 'III' }];
+  // The front matter itself is listed first, with fixed roman numerals (cover = I, contents = II, list of tables = III, list of figures = IV).
+  const toc = [{ text: 'Cover Page', level: 0, label: 'I' }, { text: 'Table of Contents', level: 0, label: 'II' }, { text: 'List of Tables', level: 0, label: 'III' }, { text: 'List of Figures', level: 0, label: 'IV' }];
   const tables = [], figs = []; let fn = 0, n = 0;
   // Every entry links to its target: `idOf` maps a block to the bookmark / anchor id placed on it (docx bookmark, PDF anchor).
   const mk = (b) => { const id = 't' + (++n); idOf.set(b, id); return id; };
-  for (const [e, t] of [[toc[0], 'title'], [toc[1], 'toc'], [toc[2], 'lot']]) { e.id = 'front-' + t; idOf.set(blocks.find((b) => b.t === t), e.id); }
+  for (const [e, t] of [[toc[0], 'title'], [toc[1], 'toc'], [toc[2], 'lot'], [toc[3], 'lof']]) { e.id = 'front-' + t; idOf.set(blocks.find((b) => b.t === t), e.id); }
   for (const b of bodyBlocks) {
     if (b.t === 'h1') toc.push({ text: b.y ? `${b.x}  ${b.y}` : b.x, level: 0, eq: norm(b.x), id: mk(b) });
     else if (b.t === 'h2') toc.push({ text: b.x, level: /^\d+\.\d+\.\d+/.test(b.x) ? 2 : 1, sw: norm(b.x).slice(0, 40), id: mk(b) });
@@ -37,13 +37,13 @@ const entries = (() => {
   }
   return { toc, tables, figs };
 })();
-const TOC_TITLE = 'Table of Contents', LOT_TITLE = 'List of Tables and Figures';
+const TOC_TITLE = 'Table of Contents', LOT_TITLE = 'List of Tables', LOF_TITLE = 'List of Figures';
 // Page of each entry, read from a first PDF pass (so the numbers are the PDF's real ones).
 const pageNumbers = (pdfPath) => {
   const pages = execFileSync('pdftotext', ['-layout', pdfPath, '-'], { encoding: 'utf8', maxBuffer: 1e8 }).split('\f').map((p) => p.split('\n').map(norm).filter(Boolean));
   const start = pages.findIndex((ls) => ls.includes('Chapter 1'));
   if (start < 0) throw new Error('Chapter 1 heading not found in the PDF');
-  if (pages.findIndex((ls) => ls[0] === LOT_TITLE) !== start - 1) throw new Error('front matter is not exactly title + contents + list: it must stay one page each');
+  if (pages.findIndex((ls) => ls[0] === LOF_TITLE) !== start - 1 || pages.findIndex((ls) => ls[0] === LOT_TITLE) !== start - 2) throw new Error('front matter is not exactly title + contents + list of tables + list of figures: it must stay one page each');
   let from = start;
   const where = (e) => {
     // printed number: Arabic numbering starts at 1 on the Chapter 1 page (index `start`)
@@ -79,7 +79,7 @@ const run = (text, o = {}) => new TextRun({ text: String(text), font: FONT, size
 const para = (text, o = {}) => new Paragraph({
   alignment: o.align ?? AlignmentType.JUSTIFIED,
   spacing: { line: LINE, before: o.before ?? 0, after: o.after ?? 120 },
-  indent: o.indent, keepNext: o.keepNext, pageBreakBefore: o.pb,
+  indent: o.indent, keepNext: o.keepNext, pageBreakBefore: o.pb, frame: o.frame,
   children: Array.isArray(text) ? text : [run(text, o)],
 });
 // A reference line: a bullet, the citation text, and every web address as a real clickable link.
@@ -115,18 +115,23 @@ const buildAll = async (pg, pdfPath, docxPath) => {
     switch (b.t) {
       case 'sec': kids = []; secs.push(kids); break;
       case 'title':
-        kids.push(center(anchor(b, [run(b.title, { bold: true, size: 32 })]), { before: 1400 }), center(b.sub, { bold: true, size: 28, after: 600 }),
+        kids.push(center(anchor(b, [run(b.title, { bold: true, size: 32 })]), { before: 0 }), center(b.sub, { bold: true, size: 28, after: 600 }),
           center(b.field, { bold: true, after: 900 }), center('Researchers:'), ...b.researchers.map((r) => center(r, { bold: true })),
-          center('Adviser:', { before: 360 }), center(b.coach, { bold: true }), center(b.school, { before: 360 }), center(b.date, { before: 120 }));
+          center(b.school, { before: 360 }),
+          // Adviser: in the middle between the researchers/school and the date (normal flow with a large space before it).
+          center('Adviser:', { before: 3000, after: 0 }), center(b.coach, { bold: true, after: 0 }));
+        // The month and year alone sit at the very bottom of the cover page (a frame anchored to the bottom margin).
+        { const fr = { type: 'alignment', alignment: { x: 'center', y: 'bottom' }, anchor: { horizontal: 'margin', vertical: 'margin' }, width: 9360, height: 400 };
+          kids.push(center(b.date, { frame: fr, after: 0 })); }
         break;
       case 'toc':
         kids.push(center(anchor(b, [run(TOC_TITLE, { bold: true })]), { after: 240 }), ...entries.toc.map((e) => tocLine(e, P(e), { before: e.level === 0 ? 100 : 0 })));
         break;
       case 'lot':
-        kids.push(center(anchor(b, [run(LOT_TITLE, { bold: true })]), { after: 160 }), para('Tables', { bold: true, align: AlignmentType.LEFT, keepNext: true, after: 60 }),
-          ...entries.tables.map((e) => tocLine({ ...e, level: 0 }, P(e))),
-          para('Figures', { bold: true, align: AlignmentType.LEFT, keepNext: true, before: 200, after: 60 }),
-          ...entries.figs.map((e) => tocLine({ ...e, level: 0 }, P(e))));
+        kids.push(center(anchor(b, [run(LOT_TITLE, { bold: true })]), { after: 160 }), ...entries.tables.map((e) => tocLine({ ...e, level: 0 }, P(e))));
+        break;
+      case 'lof':
+        kids.push(center(anchor(b, [run(LOF_TITLE, { bold: true })]), { after: 160 }), ...entries.figs.map((e) => tocLine({ ...e, level: 0 }, P(e))));
         break;
       case 'pb': kids.push(new Paragraph({ children: [new PageBreak()] })); break;
       case 'h1': kids.push(center(anchor(b, [run(b.x, { bold: true })]), { after: 0 }), center(b.y, { bold: true, after: 240 })); break;
@@ -179,9 +184,10 @@ const buildAll = async (pg, pdfPath, docxPath) => {
   const at = (b) => (idOf.has(b) ? ` id="${idOf.get(b)}"` : '');
   let html = '', fn = 0;
   for (const b of blocks) {
-    if (b.t === 'title') html += `<div class="c title"${at(b)}><p class="big">${esc(b.title)}</p><p class="mid">${esc(b.sub)}</p><p class="b sp">${esc(b.field)}</p><p>Researchers:</p>${b.researchers.map((r) => `<p class="b">${esc(r)}</p>`).join('')}<p class="sp2">Adviser:</p><p class="b">${esc(b.coach)}</p><p class="sp2">${esc(b.school)}</p><p>${esc(b.date)}</p></div>`;
+    if (b.t === 'title') html += `<div class="c title"${at(b)}><p class="big">${esc(b.title)}</p><p class="mid">${esc(b.sub)}</p><p class="b sp">${esc(b.field)}</p><p>Researchers:</p>${b.researchers.map((r) => `<p class="b">${esc(r)}</p>`).join('')}<p class="sp2">${esc(b.school)}</p><div class="tmid"><div><p>Adviser:</p><p class="b">${esc(b.coach)}</p></div></div><div class="tbot"><p>${esc(b.date)}</p></div></div>`;
     else if (b.t === 'toc') html += `<h1${at(b)}>${TOC_TITLE}</h1>` + entries.toc.map((e) => line(e, P(e), `l${e.level}`)).join('');
-    else if (b.t === 'lot') html += `<h1${at(b)}>${LOT_TITLE}</h1><p class="sub">Tables</p>` + entries.tables.map((e) => line(e, P(e), 'l1')).join('') + '<p class="sub gap">Figures</p>' + entries.figs.map((e) => line(e, P(e), 'l1')).join('');
+    else if (b.t === 'lot') html += `<h1${at(b)}>${LOT_TITLE}</h1>` + entries.tables.map((e) => line(e, P(e), 'l1')).join('');
+    else if (b.t === 'lof') html += `<h1${at(b)}>${LOF_TITLE}</h1>` + entries.figs.map((e) => line(e, P(e), 'l1')).join('');
     else if (b.t === 'pb') html += '<div class="pb"></div>';
     else if (b.t === 'sec') html += '<div class="pb"></div>'; // page numbers are stamped on afterwards (stamp-pagenumbers.py)
     else if (b.t === 'h1') html += `<h1${at(b)}>${esc(b.x)}${b.y ? '<br>' + esc(b.y) : ''}</h1>`;
@@ -196,7 +202,7 @@ const buildAll = async (pg, pdfPath, docxPath) => {
   const css = `@page{size:8.5in 11in;margin:1in}
 body{font:12pt/1.5 "Times New Roman",Times,serif;margin:0}
 p{margin:0 0 6pt;text-align:justify}.ind{text-indent:.5in}.c{text-align:center}.c p{text-align:center}
-.title .big{font-size:16pt;font-weight:700;margin-top:1.2in}.title .mid{font-size:14pt;font-weight:700}.b{font-weight:700}.sp{margin-top:.6in;margin-bottom:.5in}.sp2{margin-top:.25in}
+.title{position:relative;height:8.8in;display:flex;flex-direction:column;overflow:hidden}.title .tmid{flex:1;display:flex;align-items:center;justify-content:center}.title .tbot{margin-top:auto}.title .big{font-size:16pt;font-weight:700;margin-top:0}.title .mid{font-size:14pt;font-weight:700}.b{font-weight:700}.sp{margin-top:.6in;margin-bottom:.5in}.sp2{margin-top:.25in}
 h1{font-size:12pt;text-align:center;margin:0 0 12pt}h2{font-size:12pt;margin:6pt 0 3pt;break-after:avoid}
 .li{margin-left:.5in;text-indent:-.25in}.ref{margin-left:.5in;text-indent:-.25in;text-align:left}.ref a{color:#0563C1;text-decoration:underline;word-break:break-all}
 .pb{break-after:page}
@@ -210,7 +216,7 @@ figure{margin:6pt 0;text-align:center;break-inside:avoid}figure img{width:6.5in}
   await page.setContent(`<html><head><meta charset="utf-8"><style>${css}</style></head><body>${html}</body></html>`);
   await page.pdf({ path: pdfPath, format: 'Letter', margin: { top: '1in', bottom: '1in', left: '1in', right: '1in' }, printBackground: true });
   // Cover: counts as page i, no number shown. Contents pages: ii, iii. Chapter 1 onwards: 1, 2, 3 ... (Chromium cannot restart its page counter.)
-  if (pg) execFileSync('python', ['-I', OUT + 'stamp-pagenumbers.py', pdfPath, '3']); // 3 = cover + contents + list
+  if (pg) execFileSync('python', ['-I', OUT + 'stamp-pagenumbers.py', pdfPath, '4']); // 4 = cover + contents + list of tables + list of figures
   await page.close();
   return fn;
 };

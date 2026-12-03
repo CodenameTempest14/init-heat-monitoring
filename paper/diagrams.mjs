@@ -268,8 +268,75 @@ const hourlyChart = (() => {
   return { w, h, svg: wrap(w, h, s) };
 })();
 
+// Figure 1: where the selected classroom's school is. OpenStreetMap tiles (zoom 16) joined into data/abuno-map.png; the pin is
+// drawn on top at the school's coordinates (10.29246 N, 123.98739 E, from the OpenStreetMap entry "Abuno High School").
+const mapImg = readFileSync(new URL('./data/abuno-map.png', import.meta.url)).toString('base64');
+const mapFig = { w: 768, h: 506, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="768" height="506" viewBox="0 0 768 506"><rect width="768" height="506" fill="#fff"/><image href="data:image/png;base64,${mapImg}" x="0" y="0" width="768" height="480"/><rect x="0.75" y="0.75" width="766.5" height="478.5" fill="none" stroke="#000" stroke-width="1.5"/><path d="M311 241 C297 219 289 208 289 196 A22 22 0 1 1 333 196 C333 208 325 219 311 241 Z" fill="#fff" stroke="#000" stroke-width="2.5"/><circle cx="311" cy="196" r="8" fill="#000"/><rect x="342" y="170" width="168" height="26" fill="#fff" stroke="#000" stroke-width="1.5"/><text x="426" y="188" text-anchor="middle" font-size="15" font-weight="700" ${F}>Abuno High School</text><text x="384" y="499" text-anchor="middle" font-size="12" ${F}>Abuno, Pajac, Lapu-Lapu City. Map data © OpenStreetMap contributors (ODbL).</text></svg>` };
+
+// ---- Enclosure (draft 8, enclosure/init_case.scad). Numbers below are the model's own values; the check script of the build
+// compares them with an OpenSCAD echo (see paper/README.md). X = length (port end at 0), Y = width (0 = front), Z = up. mm.
+const C = (() => {
+  const wall = 3.2, floor = 3.2, lid = 2.4, gap = 0.6, vest = 30, rear = 12, bank = [167, 80, 33.3], innerY = 86, bayH = 30;
+  const outX = vest + bank[0] + 2 * gap + rear + 2 * wall, outY = innerY + 2 * wall, baseH = floor + bank[2] + 2 * gap;
+  const bayX = 48.05 + 60, bayOutX = bayX + 2 * wall, bay0 = outX - bayOutX, yb0 = wall + innerY - 0.6 - bank[1];
+  return { wall, floor, lid, gap, vest, bank, outX, outY, baseH, bayOutX, bay0, yb0, totalH: baseH + lid + bayH + lid, bayZ0: baseH + lid,
+    armOut: 70, armZ: 18, tube: [18.3, 9.3], pod: [40, 26, 16], foot: [3, 36, 24], esp: [48.05, 25.3], espX: bay0 + wall + 30, espY: wall + (innerY - 25.3) / 2,
+    scr: [22, 67.4], scrX: wall + vest + gap + 9.9 };
+})();
+const caseImg = readFileSync(new URL('./data/enclosure-3d.png', import.meta.url)).toString('base64');
+const case3d = { w: 960, h: 520, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520"><rect width="960" height="520" fill="#fff"/>
+<image href="data:image/png;base64,${caseImg}" x="15" y="30" width="930" height="397"/>
+<text x="480" y="22" text-anchor="middle" font-size="15" font-weight="700" ${F}>Init case, 3D model with transparent walls (draft 8)</text>
+<g font-size="13" ${F}><rect x="60" y="445" width="840" height="62" fill="#fff" stroke="#000" stroke-width="1.2"/>
+<rect x="76" y="458" width="16" height="12" fill="#222"/><text x="98" y="469">Power bank (167 x 80 x 33.3)</text>
+<rect x="300" y="458" width="16" height="12" fill="#0a7d3b"/><text x="322" y="469">ESP32 board (schematic position)</text>
+<rect x="560" y="458" width="16" height="12" fill="#c0392b"/><text x="582" y="469">DHT22 in the sensor pod</text>
+<text x="76" y="496">Case body ${f1(C.outX)} x ${f1(C.outY)} x ${f1(C.totalH)} mm (length x width x height); the arm adds 70 mm behind the rear end. The inside parts are drawn schematically.</text></g></svg>` };
+function f1(n) { return (Math.round(n * 10) / 10).toString(); }
+const caseDims = (() => {
+  const S = 2.55, X0 = 85, W = 980, FT = 70; // px per mm, left margin, width, top margin of the front view
+  const frontBase = FT + C.totalH * S; // y pixel of z = 0 in the front view
+  const topBottom = frontBase + 150 + C.outY * S; // y pixel of y = 0 in the top view
+  const px = (x) => X0 + x * S, fz = (z) => frontBase - z * S, ty = (y) => topBottom - y * S;
+  const H = Math.round(topBottom + 95);
+  const R = (x, y, w, h, st) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" ${st}/>`;
+  const sh = 'fill="#5b7a99" fill-opacity="0.13" stroke="#000" stroke-width="1.8"';
+  const dash = (c) => `fill="${c}" fill-opacity="0.35" stroke="#333" stroke-width="1.3" stroke-dasharray="6 4"`;
+  const T = (x, y, s, o = '') => `<text x="${f1(x)}" y="${f1(y)}" font-size="12.5" text-anchor="middle" ${F} ${o}>${esc(s)}</text>`;
+  const hd = (x1, x2, y, s, ext) => `<g stroke="#000" stroke-width="1"><line x1="${f1(x1)}" y1="${f1(y)}" x2="${f1(x2)}" y2="${f1(y)}"/><line x1="${f1(x1)}" y1="${f1(y - 5)}" x2="${f1(x1)}" y2="${f1(y + 5)}"/><line x1="${f1(x2)}" y1="${f1(y - 5)}" x2="${f1(x2)}" y2="${f1(y + 5)}"/>${ext ? `<line x1="${f1(x1)}" y1="${f1(ext)}" x2="${f1(x1)}" y2="${f1(y)}" stroke-dasharray="2 3" stroke-width=".7"/><line x1="${f1(x2)}" y1="${f1(ext)}" x2="${f1(x2)}" y2="${f1(y)}" stroke-dasharray="2 3" stroke-width=".7"/>` : ''}</g>${T((x1 + x2) / 2, y - 6, s, 'font-weight="700"')}`;
+  const vd = (y1, y2, x, s, ext) => `<g stroke="#000" stroke-width="1"><line x1="${f1(x)}" y1="${f1(y1)}" x2="${f1(x)}" y2="${f1(y2)}"/><line x1="${f1(x - 5)}" y1="${f1(y1)}" x2="${f1(x + 5)}" y2="${f1(y1)}"/><line x1="${f1(x - 5)}" y1="${f1(y2)}" x2="${f1(x + 5)}" y2="${f1(y2)}"/>${ext ? `<line x1="${f1(ext)}" y1="${f1(y1)}" x2="${f1(x)}" y2="${f1(y1)}" stroke-dasharray="2 3" stroke-width=".7"/><line x1="${f1(ext)}" y1="${f1(y2)}" x2="${f1(x)}" y2="${f1(y2)}" stroke-dasharray="2 3" stroke-width=".7"/>` : ''}</g><text transform="translate(${f1(x - 7)} ${f1((y1 + y2) / 2)}) rotate(-90)" font-size="12.5" text-anchor="middle" font-weight="700" ${F}>${esc(s)}</text>`;
+  const podX = C.outX + C.armOut - 1, armEnd = podX + C.pod[0];
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/>`;
+  // ---- FRONT VIEW (the side with the OLED), x to the right, z up
+  s += T(W / 2, 24, 'Front view (looking at the OLED wall), walls drawn transparent, parts inside dashed. Sizes in mm', 'font-weight="700" font-size="14"');
+  s += R(px(0), fz(C.baseH), C.outX * S, C.baseH * S, sh) + R(px(0), fz(C.baseH + C.lid), C.outX * S, C.lid * S, sh) + R(px(C.bay0), fz(C.totalH), C.bayOutX * S, (C.totalH - C.bayZ0) * S, sh);
+  s += R(px(C.outX), fz(C.armZ + C.foot[2] / 2), C.foot[0] * S, C.foot[2] * S, sh) + R(px(C.outX + C.foot[0]), fz(C.armZ + C.tube[1] / 2), (C.armOut - C.foot[0]) * S, C.tube[1] * S, sh) + R(px(podX), fz(C.armZ + 10), C.pod[0] * S, C.pod[2] * S, sh);
+  s += R(px(C.wall + C.vest + C.gap), fz(C.floor + C.gap + C.bank[2]), C.bank[0] * S, C.bank[2] * S, dash('#222')) + T(px(C.wall + C.vest + C.gap + C.bank[0] / 2), fz(C.baseH / 2) + 4, 'power bank 167 x 33.3');
+  s += R(px(C.espX), fz(C.bayZ0 + 4.6), C.esp[0] * S, 1.6 * S + 2, dash('#0a7d3b')) + T(px(C.espX + C.esp[0] / 2), fz(C.bayZ0 + 4.6) - 8, 'ESP32 board');
+  s += R(px(podX + 8), fz(C.armZ + 7), 25 * S, 6.1 * S, dash('#c0392b')) + T(px(podX + C.pod[0] / 2), fz(C.armZ + 10) - 6, 'DHT22 pod');
+  s += T(px(C.outX - C.bayOutX / 2), fz(C.totalH) + 16, 'electronics bay', 'font-size="11.5"');
+  s += hd(px(0), px(C.outX), frontBase + 34, f1(C.outX) + ' length of the case', frontBase) + hd(px(C.bay0), px(C.outX), frontBase + 66, f1(C.bayOutX) + ' bay', frontBase + 34) + hd(px(C.outX), px(armEnd), frontBase + 98, 'arm and pod: ' + f1(armEnd - C.outX), fz(C.armZ - 8)) + hd(px(0), px(armEnd), frontBase + 130, f1(armEnd) + ' overall with the arm', frontBase + 98);
+  s += vd(fz(C.baseH), fz(0), px(0) - 26, f1(C.baseH) + ' base', px(0)) + vd(fz(C.totalH), fz(0), px(0) - 54, f1(C.totalH) + ' total height', px(C.bay0));
+  // ---- TOP VIEW (front at the bottom), x to the right, y up the page
+  const tTop = ty(C.outY) - 40;
+  s += T(W / 2, tTop, 'Top view (lid on, front at the bottom), walls transparent, parts inside dashed. Sizes in mm', 'font-weight="700" font-size="14"');
+  s += R(px(0), ty(C.outY), C.outX * S, C.outY * S, sh) + R(px(C.bay0), ty(C.outY), C.bayOutX * S, C.outY * S, sh);
+  s += R(px(C.wall + C.vest + C.gap), ty(C.yb0 + C.bank[1]), C.bank[0] * S, C.bank[1] * S, dash('#222')) + T(px(C.wall + C.vest + C.gap + 52), ty(C.yb0 + C.bank[1] / 2) + 4, 'power bank 167 x 80');
+  s += R(px(C.scrX), ty(C.yb0 + C.bank[1] / 2 + C.scr[1] / 2), C.scr[0] * S, C.scr[1] * S, 'fill="#fff" stroke="#000" stroke-width="1.4"') + `<text transform="translate(${f1(px(C.scrX + C.scr[0] / 2) + 4)} ${f1(ty(C.yb0 + C.bank[1] / 2))}) rotate(-90)" font-size="11.5" text-anchor="middle" ${F}>bank screen window</text>`;
+  s += R(px(C.espX), ty(C.espY + C.esp[1]), C.esp[0] * S, C.esp[1] * S, dash('#0a7d3b')) + T(px(C.espX + C.esp[0] / 2), ty(C.espY + C.esp[1] / 2) + 4, 'ESP32');
+  s += R(px(C.outX), ty(C.outY / 2 + C.foot[1] / 2), C.foot[0] * S, C.foot[1] * S, sh) + R(px(C.outX + C.foot[0]), ty(C.outY / 2 + C.tube[0] / 2), (C.armOut - C.foot[0]) * S, C.tube[0] * S, sh) + R(px(podX), ty(C.outY / 2 + C.pod[1] / 2), C.pod[0] * S, C.pod[1] * S, sh) + R(px(podX + 7.5), ty(C.outY / 2 + 7.5), 25 * S, 15 * S, dash('#c0392b'));
+  s += T(px(C.outX - C.bayOutX / 2), ty(C.outY) - 8 + C.outY * S * 0 + 0, '', '') + T(px(C.bay0 + C.bayOutX / 2), ty(C.outY) + 16, 'electronics bay ' + f1(C.bayOutX) + ' x ' + f1(C.outY), 'font-size="11.5"');
+  s += hd(px(0), px(C.outX), ty(0) + 34, f1(C.outX) + ' length', ty(0)) + hd(px(C.bay0), px(C.outX), ty(0) + 66, f1(C.bayOutX) + ' bay', ty(0) + 34) + hd(px(C.outX), px(armEnd), ty(0) + 66, '70 arm + pod', ty(C.outY / 2 - C.pod[1] / 2));
+  s += vd(ty(C.outY), ty(0), px(0) - 26, f1(C.outY) + ' width', px(0)) ;
+  s += `<text x="${W / 2}" y="${H - 14}" text-anchor="middle" font-size="12" ${F}>Walls ${C.wall}, floor ${C.floor}, lid ${C.lid}. Sizes are the model's values (draft 8); the case is printed in PETG.</text></svg>`;
+  return { w: W, h: H, svg: s };
+})();
+
 export const diagrams = {
+  map: { title: 'Location of Abuno High School, the school of the selected classroom (Abuno, Pajac, Lapu-Lapu City)', ...mapFig },
   blocks: { title: 'System block diagram of Init', ...blocks },
+  case3d: { title: 'The Init case as a 3D model with transparent walls, showing the inside', ...case3d },
+  casedims: { title: 'Dimensioned front view and top view of the Init case (millimetres)', ...caseDims },
   wiring: { title: 'Wiring schematic of the room monitor (Rev B)', ...wiring },
   flow: { title: 'Firmware flowchart', ...flow },
   seq: { title: 'Upload and read sequence between device, cloud and web app', ...seq },

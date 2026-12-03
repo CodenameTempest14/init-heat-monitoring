@@ -1,0 +1,12 @@
+{
+	"folders": [
+		{
+			"path": "../.."
+		},
+		{
+			"name": "init",
+			"path": "../../firmware/init"
+		}
+	],
+	"settings": {}
+}

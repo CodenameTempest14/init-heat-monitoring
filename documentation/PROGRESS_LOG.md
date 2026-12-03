@@ -2,6 +2,9 @@
 
 Newest first. One entry per session.
 
+## 2026-12-03 · s47 (laptop)
+Owner only, step-by-step. Carried the missing Ad Astra rules into CLAUDE.md; set the VS Code PDF viewer. Paper (rebuilt, 33 pages): cover layout, separate List of Tables and List of Figures, page breaks for Statement of the Problem, Scope and Significance (new), selected classroom Grade 9 at Abuno High School with an OpenStreetMap map (new Figure 1), Chapter 4 restored, Chapter 3 sections IV and V parked. Enclosure figures drawn but not yet inserted. Close report: `phase-reports/phase-03-firmware/sessions/2026-12-03_s47_CLOSE.md`.
+
 ## 2026-12-01 · s46 (laptop)
 Owner only. The owner asked to move test to live; after questions they kept the D-039 hold until 14 December and stayed on test. Read-only live migration check failed (`Invalid access token`: the read-only token in `.env` is expired or revoked); nothing touched on live. Paper: cover counts as I with no number, contents pages II and III, Arabic numbering from 1 on Chapter 1; the contents list the cover, contents and list pages; every contents entry is a clickable link (52). `.docx` three sections, PDF stamped by the new `paper/stamp-pagenumbers.py` (PyMuPDF). Rebuilt on the laptop; not opened in Word. Commits `dd3c6e4`, `af88502` and the close; push to `codenametempest14` approved. [Close report](phase-reports/phase-03-firmware/sessions/2026-12-01_s46_CLOSE.md).
 
