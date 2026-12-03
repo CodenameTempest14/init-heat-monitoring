@@ -2,7 +2,7 @@
 
 usage: python -I stamp-pagenumbers.py <pdf> <front_pages>
 
-front_pages = pages before Chapter 1 (cover + contents + list = 3).
+front_pages = pages before Chapter 1 (cover + abstract + contents + list of tables + list of figures = 5).
 Page 1 (cover) counts as I but shows no number; pages 2..front_pages show roman (II, III);
 Chapter 1 onwards shows 1, 2, 3 ... Needs PyMuPDF (`pip install pymupdf`).
 """

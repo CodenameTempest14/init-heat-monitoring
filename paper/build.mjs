@@ -16,18 +16,18 @@ mkdirSync(OUT + 'build', { recursive: true });
 
 // Front matter: Table of Contents and List of Tables and List of Figures, each on its own page after the title page.
 // 'sec' = start of a new section (new page, own page numbering): title (no number), front matter (roman), body (1, 2, 3 ...).
-const blocks = [bodyBlocks[0], { t: 'sec' }, { t: 'toc' }, { t: 'pb' }, { t: 'lot' }, { t: 'pb' }, { t: 'lof' }, { t: 'sec' }, ...bodyBlocks.slice(2)];
-if (bodyBlocks[0].t !== 'title' || bodyBlocks[1].t !== 'pb') throw new Error('content.mjs must start with the title block and a page break');
+if (bodyBlocks[0].t !== 'title' || bodyBlocks[1].t !== 'pb' || bodyBlocks[2].t !== 'abstract') throw new Error('content.mjs must start with the title block, a page break and the abstract block');
+const blocks = [bodyBlocks[0], { t: 'sec' }, bodyBlocks[2], { t: 'pb' }, { t: 'toc' }, { t: 'pb' }, { t: 'lot' }, { t: 'pb' }, { t: 'lof' }, { t: 'sec' }, ...bodyBlocks.slice(3)];
 const norm = (t) => String(t).replace(/\s+/g, ' ').trim();
 // Entries come from the blocks themselves, so they cannot drift from the body. `find` says how to spot the line in the PDF text.
 const idOf = new Map();
 const entries = (() => {
-  // The front matter itself is listed first, with fixed roman numerals (cover = I, contents = II, list of tables = III, list of figures = IV).
-  const toc = [{ text: 'Cover Page', level: 0, label: 'I' }, { text: 'Table of Contents', level: 0, label: 'II' }, { text: 'List of Tables', level: 0, label: 'III' }, { text: 'List of Figures', level: 0, label: 'IV' }];
+  // The front matter itself is listed first, with fixed roman numerals (cover = I, abstract = II, contents = III, list of tables = IV, list of figures = V).
+  const toc = [{ text: 'Cover Page', level: 0, label: 'I' }, { text: 'Abstract', level: 0, label: 'II' }, { text: 'Table of Contents', level: 0, label: 'III' }, { text: 'List of Tables', level: 0, label: 'IV' }, { text: 'List of Figures', level: 0, label: 'V' }];
   const tables = [], figs = []; let fn = 0, n = 0;
   // Every entry links to its target: `idOf` maps a block to the bookmark / anchor id placed on it (docx bookmark, PDF anchor).
   const mk = (b) => { const id = 't' + (++n); idOf.set(b, id); return id; };
-  for (const [e, t] of [[toc[0], 'title'], [toc[1], 'toc'], [toc[2], 'lot'], [toc[3], 'lof']]) { e.id = 'front-' + t; idOf.set(blocks.find((b) => b.t === t), e.id); }
+  for (const [e, t] of [[toc[0], 'title'], [toc[1], 'abstract'], [toc[2], 'toc'], [toc[3], 'lot'], [toc[4], 'lof']]) { e.id = 'front-' + t; idOf.set(blocks.find((b) => b.t === t), e.id); }
   for (const b of bodyBlocks) {
     if (b.t === 'h1') toc.push({ text: b.y ? `${b.x}  ${b.y}` : b.x, level: 0, eq: norm(b.x), id: mk(b) });
     else if (b.t === 'h2') toc.push({ text: b.x, level: /^\d+\.\d+\.\d+/.test(b.x) ? 2 : 1, sw: norm(b.x).slice(0, 40), id: mk(b) });
@@ -37,13 +37,14 @@ const entries = (() => {
   }
   return { toc, tables, figs };
 })();
-const TOC_TITLE = 'Table of Contents', LOT_TITLE = 'List of Tables', LOF_TITLE = 'List of Figures';
+const ABS_TITLE = 'Abstract', TOC_TITLE = 'Table of Contents', LOT_TITLE = 'List of Tables', LOF_TITLE = 'List of Figures';
 // Page of each entry, read from a first PDF pass (so the numbers are the PDF's real ones).
 const pageNumbers = (pdfPath) => {
   const pages = execFileSync('pdftotext', ['-layout', pdfPath, '-'], { encoding: 'utf8', maxBuffer: 1e8 }).split('\f').map((p) => p.split('\n').map(norm).filter(Boolean));
   const start = pages.findIndex((ls) => ls.includes('Chapter 1'));
   if (start < 0) throw new Error('Chapter 1 heading not found in the PDF');
-  if (pages.findIndex((ls) => ls[0] === LOF_TITLE) !== start - 1 || pages.findIndex((ls) => ls[0] === LOT_TITLE) !== start - 2) throw new Error('front matter is not exactly title + contents + list of tables + list of figures: it must stay one page each');
+  if (pages[1][0] !== ABS_TITLE || pages.findIndex((ls) => ls[0] === TOC_TITLE) !== 2) throw new Error('the abstract must be exactly one page, right after the cover');
+  if (pages.findIndex((ls) => ls[0] === LOF_TITLE) !== start - 1 || pages.findIndex((ls) => ls[0] === LOT_TITLE) !== start - 2) throw new Error('front matter is not exactly title + abstract + contents + list of tables + list of figures: it must stay one page each');
   let from = start;
   const where = (e) => {
     // printed number: Arabic numbering starts at 1 on the Chapter 1 page (index `start`)
@@ -124,6 +125,12 @@ const buildAll = async (pg, pdfPath, docxPath) => {
         { const fr = { type: 'alignment', alignment: { x: 'center', y: 'bottom' }, anchor: { horizontal: 'margin', vertical: 'margin' }, width: 9360, height: 400 };
           kids.push(center(b.date, { frame: fr, after: 0 })); }
         break;
+      case 'abstract':
+        kids.push(center(anchor(b, [run(ABS_TITLE, { bold: true })]), { after: 240 }), para(b.x, { indent: { firstLine: 720 } }));
+        // The keywords sit alone at the very bottom of the abstract page (a frame anchored to the bottom margin).
+        { const fr = { type: 'alignment', alignment: { x: 'left', y: 'bottom' }, anchor: { horizontal: 'margin', vertical: 'margin' }, width: 9360, height: 700 };
+          kids.push(para([run('Keywords: ', { bold: true }), run(b.kw)], { frame: fr, align: AlignmentType.LEFT, after: 0 })); }
+        break;
       case 'toc':
         kids.push(center(anchor(b, [run(TOC_TITLE, { bold: true })]), { after: 240 }), ...entries.toc.map((e) => tocLine(e, P(e), { before: e.level === 0 ? 100 : 0 })));
         break;
@@ -185,6 +192,7 @@ const buildAll = async (pg, pdfPath, docxPath) => {
   let html = '', fn = 0;
   for (const b of blocks) {
     if (b.t === 'title') html += `<div class="c title"${at(b)}><p class="big">${esc(b.title)}</p><p class="mid">${esc(b.sub)}</p><p class="b sp">${esc(b.field)}</p><p>Researchers:</p>${b.researchers.map((r) => `<p class="b">${esc(r)}</p>`).join('')}<p class="sp2">${esc(b.school)}</p><div class="tmid"><div><p>Adviser:</p><p class="b">${esc(b.coach)}</p></div></div><div class="tbot"><p>${esc(b.date)}</p></div></div>`;
+    else if (b.t === 'abstract') html += `<div class="abs"><h1${at(b)}>${ABS_TITLE}</h1><p class="ind">${esc(b.x)}</p><p class="kw"><b>Keywords:</b> ${esc(b.kw)}</p></div>`;
     else if (b.t === 'toc') html += `<h1${at(b)}>${TOC_TITLE}</h1>` + entries.toc.map((e) => line(e, P(e), `l${e.level}`)).join('');
     else if (b.t === 'lot') html += `<h1${at(b)}>${LOT_TITLE}</h1>` + entries.tables.map((e) => line(e, P(e), 'l1')).join('');
     else if (b.t === 'lof') html += `<h1${at(b)}>${LOF_TITLE}</h1>` + entries.figs.map((e) => line(e, P(e), 'l1')).join('');
@@ -205,6 +213,7 @@ p{margin:0 0 6pt;text-align:justify}.ind{text-indent:.5in}.c{text-align:center}.
 .title{position:relative;height:8.8in;display:flex;flex-direction:column;overflow:hidden}.title .tmid{flex:1;display:flex;align-items:center;justify-content:center}.title .tbot{margin-top:auto}.title .big{font-size:16pt;font-weight:700;margin-top:0}.title .mid{font-size:14pt;font-weight:700}.b{font-weight:700}.sp{margin-top:.6in;margin-bottom:.5in}.sp2{margin-top:.25in}
 h1{font-size:12pt;text-align:center;margin:0 0 12pt}h2{font-size:12pt;margin:6pt 0 3pt;break-after:avoid}
 .li{margin-left:.5in;text-indent:-.25in}.ref{margin-left:.5in;text-indent:-.25in;text-align:left}.ref a{color:#0563C1;text-decoration:underline;word-break:break-all}
+.abs{position:relative;height:8.8in;overflow:hidden}.abs .kw{position:absolute;bottom:0;left:0;right:0;text-align:left;margin:0}
 .pb{break-after:page}
 .tl{color:inherit;text-decoration:none;display:flex;align-items:flex-end;line-height:1.15;margin:0 0 2pt}.tl span{padding-right:4pt;max-width:5.7in}.tl i{flex:1;border-bottom:1.5px dotted #000;margin:0 3pt 4pt;min-width:12pt}.tl b{font-weight:400}
 .tl.l0{font-weight:700;margin-top:5pt;padding-left:.25in}.tl.l0 b{font-weight:700}.tl.l1{padding-left:.5in}.tl.l2{padding-left:.75in}
@@ -215,8 +224,8 @@ figure{margin:6pt 0;text-align:center;break-inside:avoid}figure img{width:6.5in}
   const page = await browser.newPage();
   await page.setContent(`<html><head><meta charset="utf-8"><style>${css}</style></head><body>${html}</body></html>`);
   await page.pdf({ path: pdfPath, format: 'Letter', margin: { top: '1in', bottom: '1in', left: '1in', right: '1in' }, printBackground: true });
-  // Cover: counts as page i, no number shown. Contents pages: ii, iii. Chapter 1 onwards: 1, 2, 3 ... (Chromium cannot restart its page counter.)
-  if (pg) execFileSync('python', ['-I', OUT + 'stamp-pagenumbers.py', pdfPath, '4']); // 4 = cover + contents + list of tables + list of figures
+  // Cover: counts as page i, no number shown. Front pages: ii to v. Chapter 1 onwards: 1, 2, 3 ... (Chromium cannot restart its page counter.)
+  if (pg) execFileSync('python', ['-I', OUT + 'stamp-pagenumbers.py', pdfPath, '5']); // 5 = cover + abstract + contents + list of tables + list of figures
   await page.close();
   return fn;
 };
