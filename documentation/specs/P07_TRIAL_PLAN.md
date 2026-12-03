@@ -1,6 +1,6 @@
-# P07 Trial plan and deployment checklist (DRAFT, waiting for the owner's approval)
+# P07 Trial plan and deployment checklist (APPROVED by the owner, 2026-12-03, s49)
 
-Written s45 (2026-12-01). Plan only: nothing here is built, and no step touches `web/`, `supabase/` or the live project
+Written s45 (2026-12-01); approved s49. The plan is approved, D-039 is NOT lifted by this. Plan only: nothing here is built, and no step touches `web/`, `supabase/` or the live project
 until the owner lifts D-039. Owner decisions so far: trial room name **Grade 9**; the trial is still at home; the live
 database is wanted, but the date is not set (the hold stays).
 
