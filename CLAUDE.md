@@ -8,9 +8,10 @@ Rules below are carried over from the Ad Astra project (`D:\System Documents\Doc
 
 ## ⛔ HARD RULES (owner, carried over 2026-10-30): never skip these
 1. **Session start AND end: show the Phase Progress table** with percentages, in the Start and Close Reports.
-   (The Ad Astra tooling `tools/phase-report.mjs` does not exist here yet. Until it is set up, keep the table by hand.)
+   Generate it with `node tools/phase-report.mjs --md`.
 2. **Session end: leave a continuation prompt** the owner can copy and paste into the next session, and
-   **show it in the final message**. No prompt, no finished session.
+   **show it in the final message**. Generate it with `node tools/continuation-prompt.mjs` (writes
+   `documentation/context/NEXT_SESSION_PROMPT.md`). No prompt, no finished session.
 3. **Push only to your own branch (and, while the owner is the only builder, `main`; see D-014)** and **ask before
    every push.** Owner = `codenametempest14`. Never push to another person's branch. Check `git config user.email`.
 4. **Ask before every push AND every merge to `main`, naming the target**, even if an earlier push was approved.
@@ -41,7 +42,24 @@ Rules below are carried over from the Ad Astra project (`D:\System Documents\Doc
    session is on the other (e.g. desktop before, laptop now), **remind the owner to pull from `main` first**
    (`git pull origin main`) before any change. Pulling is the owner's to approve like any git operation; ask first.
 
+## Read these, in this order, at the start of every session — and nothing more
+1. `documentation/context/CURRENT_STATE.md` — where we are, next step, blockers
+2. The current phase checklist in `documentation/phases/`
+3. The previous Session Close Report (linked from CURRENT_STATE)
+Then only the files your task touches. Re-reading every document fills the context for nothing.
+
 ## Every session
+- **Working mode (owner, carried over from Ad Astra rule 5, 2026-12-03):** in the first reply ask:
+  *"Auto-pilot or step-by-step approval for this session?"* and record the answer in the Start Report.
+  - **Step-by-step:** the agent does the work, **stops and asks for approval each time** (every UI-GATE target,
+    every design choice the owner must see), and proceeds only after approval.
+  - **Auto-pilot:** the agent approves UI-GATE targets itself, marks each one as "agent (approval delegated by the
+    owner for session sNN; owner reviews at session end)", and the **owner reviews everything at the end** and
+    confirms or rejects. Do a few checklist items, not the whole phase. Auto-pilot never covers pushes, merges to
+    `main`, new features, scope or architecture changes.
+  - **Either mode:** if the session gets too long (long context, many elements done, repeated fixes), **stop at a
+    clean point and ask whether to refresh the session** (write the Close Report and continuation prompt first).
+    The choice applies to that session only; ask again next session.
 - **Device:** the first reply asks which device the owner is on (hard rule 6) and, if it differs from the last session's, reminds them to pull `main`.
 - **Model advice:** the first reply says which Claude model to use and why. The Close Report recommends the model for the next session.
 - **Phase-owner question:** in the first reply ask whether this phase is built only by the owner or if Shem Dumpor is also working on it. Record the answer in the Start Report.
@@ -61,10 +79,55 @@ Rules below are carried over from the Ad Astra project (`D:\System Documents\Doc
 - Secrets (Wi-Fi passwords, API keys, tokens) never get committed. Use `.env` / `secrets.h`, both gitignored.
 - No real student or personal data in screenshots, fixtures or logs.
 - Ask the owner before: push, merge to main, force-push, history rewrite, deleting data, architecture/scope changes.
-- Every folder has a README.md.
+- Every folder has a README.md (`node tools/check-readmes.mjs`).
+- **UI-GATE (D-016): never continue to the next page until the current page passes its Playwright comparison with
+  no mismatch** (`design/ui-gate.mjs`, `tests/ui-gate-*.test.js`). One page at a time.
+- **No page, section or component is built without an Approved template** in `design/REGISTRY.md` (generated from
+  `design/pages.json` by `design/build-registry.mjs`; do not edit it by hand). Missing one? Search online, record it.
+- **Themes:** light and dark both work with every template. Use semantic colours from `design/tokens.json` only,
+  never a raw hex. After any colour change run `node design/contrast.mjs` (text 4.5:1, borders 3:1, both themes).
+- **Sdlc Assist plugin:** use it to identify the SDLC phase and its QA gate. When its process conflicts with this
+  file, `documentation/phases/` or the UI-GATE, **this project's rules win**.
+
+## Working mode: autonomous inside a phase (carried over from Ad Astra, 2026-12-03; the session mode decides how much applies)
+The owner approves the **design** before a phase starts and **decides at the end of it**.
+- **Before the phase (owner approves):** present the phase plan (scope from the checklist, the templates, the design
+  decisions that matter) and wait for approval. Use plan mode.
+- **During the phase (no need to ask):** implementation details, file layout, naming, refactors inside scope, bug fixes,
+  test and template choices. Keep going through the checklist. Record each non-obvious decision (what, why,
+  alternatives) in the Session Close Report. Keep explaining while you work (owner is learning).
+- **Still stop and ask** for everything in "Ask the owner before", anything outside the approved plan, new features
+  (features doc rule), and when blocked or the plan turns out wrong.
+- **At the end of the phase (owner decides):** give a phase review (what was built, decisions, run vs. unverified,
+  the Phase Progress table), then wait for the owner to accept, request changes, or start the next phase.
+  Never start the next phase on your own.
 
 ## Open decisions
 Tech stack, hosting, data transport, feature list, phase plan.
 
 ## Hardware (as stated by the owner)
 ESP32 38-pin dev board · DHT22 (4-pin) · OLED display · 5V buck converter · 2 × Li-ion cells in series (8V → 5V).
+
+## Commands
+| What | Command |
+|---|---|
+| Phase report + status line | `node tools/phase-report.mjs` |
+| Phase Progress table (markdown) | `node tools/phase-report.mjs --md` |
+| Continuation prompt for next session | `node tools/continuation-prompt.mjs` |
+| Check every folder has a README | `node tools/check-readmes.mjs` |
+| Secret scan | `node tools/secret-scan.mjs` |
+| Rebuild the page registry | `node design/build-registry.mjs` |
+| Contrast check (both themes) | `node design/contrast.mjs` |
+| All tests | `npm test` |
+| Backend tests only | `npm run test:backend` |
+
+## Context management
+- New unrelated task → `/clear`. Long session → `/compact focus on <task>` early.
+- Finish the unit of work before clearing; write the reports first.
+- Use subagents for noisy read-only research; never for parallel writes.
+- Watch for context degradation (forgetting rules, repeating work, contradicting earlier decisions); say so out loud.
+
+## Where things live
+`src/` shared code (heat index) · `firmware/` ESP32 · `hardware/` and `enclosure/` · `web/` app · `supabase/` backend ·
+`tests/` tests · `design/` tokens, templates, registry · `paper/` research paper · `documentation/` plan, phases,
+reports, decisions · `tools/` project scripts · `.githooks/` push rules.
