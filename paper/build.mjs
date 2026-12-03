@@ -116,7 +116,7 @@ const buildAll = async (pg, pdfPath, docxPath) => {
     switch (b.t) {
       case 'sec': kids = []; secs.push(kids); break;
       case 'title':
-        kids.push(center(anchor(b, [run(b.title, { bold: true, size: 32 })]), { before: 0 }), center(b.sub, { bold: true, size: 28, after: 600 }),
+        kids.push(center(anchor(b, [run(b.title, { bold: true, size: 32 })]), { before: 0 }), center(b.sub, { bold: true, size: 28, after: 200 }), center(b.status || '', { bold: true, size: 28, after: 400 }),
           center(b.field, { bold: true, after: 900 }), center('Researchers:'), ...b.researchers.map((r) => center(r, { bold: true })),
           center(b.school, { before: 360 }),
           // Adviser: in the middle between the researchers/school and the date (normal flow with a large space before it).
@@ -191,7 +191,7 @@ const buildAll = async (pg, pdfPath, docxPath) => {
   const at = (b) => (idOf.has(b) ? ` id="${idOf.get(b)}"` : '');
   let html = '', fn = 0;
   for (const b of blocks) {
-    if (b.t === 'title') html += `<div class="c title"${at(b)}><p class="big">${esc(b.title)}</p><p class="mid">${esc(b.sub)}</p><p class="b sp">${esc(b.field)}</p><p>Researchers:</p>${b.researchers.map((r) => `<p class="b">${esc(r)}</p>`).join('')}<p class="sp2">${esc(b.school)}</p><div class="tmid"><div><p>Adviser:</p><p class="b">${esc(b.coach)}</p></div></div><div class="tbot"><p>${esc(b.date)}</p></div></div>`;
+    if (b.t === 'title') html += `<div class="c title"${at(b)}><p class="big">${esc(b.title)}</p><p class="mid">${esc(b.sub)}</p><p class="mid">${esc(b.status || '')}</p><p class="b sp">${esc(b.field)}</p><p>Researchers:</p>${b.researchers.map((r) => `<p class="b">${esc(r)}</p>`).join('')}<p class="sp2">${esc(b.school)}</p><div class="tmid"><div><p>Adviser:</p><p class="b">${esc(b.coach)}</p></div></div><div class="tbot"><p>${esc(b.date)}</p></div></div>`;
     else if (b.t === 'abstract') html += `<div class="abs"><h1${at(b)}>${ABS_TITLE}</h1><p class="ind">${esc(b.x)}</p><p class="kw"><b>Keywords:</b> ${esc(b.kw)}</p></div>`;
     else if (b.t === 'toc') html += `<h1${at(b)}>${TOC_TITLE}</h1>` + entries.toc.map((e) => line(e, P(e), `l${e.level}`)).join('');
     else if (b.t === 'lot') html += `<h1${at(b)}>${LOT_TITLE}</h1>` + entries.tables.map((e) => line(e, P(e), 'l1')).join('');
