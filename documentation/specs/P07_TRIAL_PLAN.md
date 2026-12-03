@@ -10,7 +10,7 @@ database is wanted, but the date is not set (the hold stays).
 |---|---|---|---|
 | 0.1 | Photo of the assembled unit (DHT22 pod away from the ESP32 and the bank), drop-test result (PRINT_GUIDE section 7), whether the lid screws and clips held | Owner | the photo, the owner's words |
 | 0.2 | Live move and start of the one-week run (P07-02): **14 December 2026** (owner, s45). Bank charged to 100 % at the start. | Owner | date written in CURRENT_STATE |
-| 0.3 | Lift D-039 in writing (new decision in DECISIONS.md) | Owner | decision row |
+| 0.3 | Lift D-039 in writing (new decision in DECISIONS.md) | Owner | **Done 2026-12-03: D-057** |
 
 ## 1. P07-01 Enclosure built (waiting on 0.1)
 
