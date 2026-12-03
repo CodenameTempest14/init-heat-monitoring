@@ -46,7 +46,8 @@
   "apa": "Wardani, I. K., Ichniarsyah, A. N., Telaumbanua, M., Priyonggo, B., Fil’aini, R., Mufidah, Z., & Dewangga, D. A. (2023). The feasibility study: Accuracy and precision of DHT 22 in measuring the temperature and humidity in the greenhouse. IOP Conference Series: Earth and Environmental Science, 1230(1), Article 012146. https://doi.org/10.1088/1755-1315/1230/1/012146",
   "checked": "2026-11-04",
   "how": "Opened the article page on iopscience.iop.org and read the abstract, authors, volume and conference (FSSAT 4, 15-16 February 2023); DOI registry metadata matches (published 2023-09-01). Abstract: three DHT22 sensors with an ESP32 sending to Ubidots, compared with a thermo-hygrometer; RMSE 1.48 C and 3.18 %, correlations 0.81 and 0.85. The PDF itself was blocked to my script, so only the article page and abstract were read.",
-  "used_for": "Limitation: a DHT22 with an ESP32 had errors larger than the datasheet figures against a reference instrument, so the accuracy check in this study's recommendations matters. A conference paper from a greenhouse setting, not a classroom."
+  "used_for": "Limitation: a DHT22 with an ESP32 had errors larger than the datasheet figures against a reference instrument, so the accuracy check in this study's recommendations matters. A conference paper from a greenhouse setting, not a classroom. HIDDEN on 2026-12-03 (owner: do not mention accuracy yet); not cited and not printed; restore by removing \"hidden\".",
+  "hidden": true
  },
  {
   "key": "lugto2026",

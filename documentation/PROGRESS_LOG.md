@@ -2,6 +2,9 @@
 
 Newest first. One entry per session.
 
+## 2026-12-03 · s48 (laptop)
+Owner only, step-by-step. Paper only (rebuilt, 37 pages): enclosure Figures 4 and 5 in 2.4 (later figures shifted by 2, size text 217 x 92 x 73 mm), Abstract with keywords before the contents (front pages I to V), Chapter 4 elaborated, two verified references for Chapter 3 (Sevillano 2026 PNA, Lugto et al. 2026) with a comparison paragraph. Owner decisions: case described as finished with photo and drop test to follow; accuracy hidden for now (Wardani 2023 marked hidden). Close report: `phase-reports/phase-03-firmware/sessions/2026-12-03_s48_CLOSE.md`. Not pushed.
+
 ## 2026-12-03 · s47 (laptop)
 Owner only, step-by-step. Carried the missing Ad Astra rules into CLAUDE.md; set the VS Code PDF viewer. Paper (rebuilt, 33 pages): cover layout, separate List of Tables and List of Figures, page breaks for Statement of the Problem, Scope and Significance (new), selected classroom Grade 9 at Abuno High School with an OpenStreetMap map (new Figure 1), Chapter 4 restored, Chapter 3 sections IV and V parked. Enclosure figures drawn but not yet inserted. Close report: `phase-reports/phase-03-firmware/sessions/2026-12-03_s47_CLOSE.md`.
 
