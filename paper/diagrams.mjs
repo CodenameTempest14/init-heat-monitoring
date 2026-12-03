@@ -79,7 +79,7 @@ const wiring = (() => {
   s += text(631, 272, '5 V USB', { fs: 11 });
   s += text(470, 296, '(USB-C port)', { fs: 10 });
   s += box(680, 60, 190, 90, ['Reserved', 'GPIO 33: OLED wake button', '(not built yet)'], { dash: true, fs: 12 });
-  s += text(450, 410, 'The OLED is powered from the board (3.3 V). No battery pack, converter, fuse or switch (design Rev B, D-008).', { fs: 12 });
+  s += text(450, 410, 'The OLED is powered from the board (3.3 V). No battery pack, converter, fuse or switch (design Rev B).', { fs: 12 });
   return { w, h, svg: wrap(w, h, s) };
 })();
 
@@ -111,7 +111,7 @@ const flow = (() => {
   s += line([[450, 454], [450, 474]], { arrow: true });
   s += box(330, 474, 240, 56, ['Every 60 s (interval): send queue', 'by HTTPS, check certificate,', 'keep the interval and room in reply'], {});
   s += line([[330, 502], [150, 502], [150, 275], [328, 275]], { arrow: true });
-  s += text(150, 520, 'repeat forever (no deep sleep, D-018)', { fs: 11 });
+  s += text(150, 520, 'repeat forever (no deep sleep)', { fs: 11 });
   return { w, h, svg: wrap(w, h, s) };
 })();
 
