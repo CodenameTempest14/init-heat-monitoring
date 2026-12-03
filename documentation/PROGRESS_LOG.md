@@ -3,7 +3,7 @@
 Newest first. One entry per session.
 
 ## 2026-12-03 · s49 (laptop)
-Owner only, auto-pilot. Paper: Chapter 3 sections IV and V restored with a refreshed Not Yet Done list (accuracy still hidden), .docx and .pdf rebuilt (39 pages). Owner approved `P07_TRIAL_PLAN.md`; D-039 still on hold. P07-01 still waits for the photo and drop-test result. Pushed to `codenametempest14` and `main` (owner approved). Close report: `phase-reports/phase-03-firmware/sessions/2026-12-03_s49_CLOSE.md`.
+Owner only, auto-pilot. Paper: Chapter 3 sections IV and V restored with a refreshed Not Yet Done list (accuracy still hidden), .docx and .pdf rebuilt (39 pages). Owner approved `P07_TRIAL_PLAN.md`; D-039 still on hold. P07-01 still waits for the photo and drop-test result. D-039 lifted (D-057), live rollout not started. Later: all progress material, D numbers and Appendix D removed from the paper (37 pages). Pushed to `codenametempest14` and `main` (owner approved). Close report: `phase-reports/phase-03-firmware/sessions/2026-12-03_s49_CLOSE.md`.
 
 ## 2026-12-03 · s48 (laptop)
 Owner only, step-by-step. Paper only (rebuilt, 37 pages): enclosure Figures 4 and 5 in 2.4 (later figures shifted by 2, size text 217 x 92 x 73 mm), Abstract with keywords before the contents (front pages I to V), Chapter 4 elaborated, two verified references for Chapter 3 (Sevillano 2026 PNA, Lugto et al. 2026) with a comparison paragraph. Owner decisions: case described as finished with photo and drop test to follow; accuracy hidden for now (Wardani 2023 marked hidden). Close report: `phase-reports/phase-03-firmware/sessions/2026-12-03_s48_CLOSE.md`. Not pushed.
