@@ -289,16 +289,15 @@ const case3d = { w: 960, h: 520, svg: `<svg xmlns="http://www.w3.org/2000/svg" w
 <text x="480" y="22" text-anchor="middle" font-size="15" font-weight="700" ${F}>Init case, 3D model with transparent walls (draft 8)</text>
 <g font-size="13" ${F}><rect x="60" y="445" width="840" height="62" fill="#fff" stroke="#000" stroke-width="1.2"/>
 <rect x="76" y="458" width="16" height="12" fill="#222"/><text x="98" y="469">Power bank (167 x 80 x 33.3)</text>
-<rect x="300" y="458" width="16" height="12" fill="#0a7d3b"/><text x="322" y="469">ESP32 board (schematic position)</text>
-<rect x="560" y="458" width="16" height="12" fill="#c0392b"/><text x="582" y="469">DHT22 in the sensor pod</text>
-<text x="76" y="496">Case body ${f1(C.outX)} x ${f1(C.outY)} x ${f1(C.totalH)} mm (length x width x height); the arm adds 70 mm behind the rear end. The inside parts are drawn schematically.</text></g></svg>` };
+<rect x="330" y="458" width="16" height="12" fill="#c0392b"/><text x="352" y="469">DHT22 in the sensor pod (the ESP32 and the OLED are not drawn)</text>
+<text x="76" y="496">Case body ${f1(C.outX)} x ${f1(C.outY)} x ${f1(C.totalH)} mm (length x width x height); the arm adds 70 mm behind the rear end.</text></g></svg>` };
 function f1(n) { return (Math.round(n * 10) / 10).toString(); }
 const caseDims = (() => {
   const S = 2.55, X0 = 85, W = 980, FT = 70; // px per mm, left margin, width, top margin of the front view
   const frontBase = FT + C.totalH * S; // y pixel of z = 0 in the front view
-  const topBottom = frontBase + 150 + C.outY * S; // y pixel of y = 0 in the top view
+  const topBottom = frontBase + 225 + C.outY * S; // y pixel of y = 0 in the top view
   const px = (x) => X0 + x * S, fz = (z) => frontBase - z * S, ty = (y) => topBottom - y * S;
-  const H = Math.round(topBottom + 95);
+  const H = Math.round(topBottom + 112);
   const R = (x, y, w, h, st) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" ${st}/>`;
   const sh = 'fill="#5b7a99" fill-opacity="0.13" stroke="#000" stroke-width="1.8"';
   const dash = (c) => `fill="${c}" fill-opacity="0.35" stroke="#333" stroke-width="1.3" stroke-dasharray="6 4"`;
@@ -318,17 +317,17 @@ const caseDims = (() => {
   s += hd(px(0), px(C.outX), frontBase + 34, f1(C.outX) + ' length of the case', frontBase) + hd(px(C.bay0), px(C.outX), frontBase + 66, f1(C.bayOutX) + ' bay', frontBase + 34) + hd(px(C.outX), px(armEnd), frontBase + 98, 'arm and pod: ' + f1(armEnd - C.outX), fz(C.armZ - 8)) + hd(px(0), px(armEnd), frontBase + 130, f1(armEnd) + ' overall with the arm', frontBase + 98);
   s += vd(fz(C.baseH), fz(0), px(0) - 26, f1(C.baseH) + ' base', px(0)) + vd(fz(C.totalH), fz(0), px(0) - 54, f1(C.totalH) + ' total height', px(C.bay0));
   // ---- TOP VIEW (front at the bottom), x to the right, y up the page
-  const tTop = ty(C.outY) - 40;
+  const tTop = ty(C.outY) - 52;
   s += T(W / 2, tTop, 'Top view (lid on, front at the bottom), walls transparent, parts inside dashed. Sizes in mm', 'font-weight="700" font-size="14"');
   s += R(px(0), ty(C.outY), C.outX * S, C.outY * S, sh) + R(px(C.bay0), ty(C.outY), C.bayOutX * S, C.outY * S, sh);
-  s += R(px(C.wall + C.vest + C.gap), ty(C.yb0 + C.bank[1]), C.bank[0] * S, C.bank[1] * S, dash('#222')) + T(px(C.wall + C.vest + C.gap + 52), ty(C.yb0 + C.bank[1] / 2) + 4, 'power bank 167 x 80');
+  s += R(px(C.wall + C.vest + C.gap), ty(C.yb0 + C.bank[1]), C.bank[0] * S, C.bank[1] * S, dash('#222'));
   s += R(px(C.scrX), ty(C.yb0 + C.bank[1] / 2 + C.scr[1] / 2), C.scr[0] * S, C.scr[1] * S, 'fill="#fff" stroke="#000" stroke-width="1.4"') + `<text transform="translate(${f1(px(C.scrX + C.scr[0] / 2) + 4)} ${f1(ty(C.yb0 + C.bank[1] / 2))}) rotate(-90)" font-size="11.5" text-anchor="middle" ${F}>bank screen window</text>`;
-  s += R(px(C.espX), ty(C.espY + C.esp[1]), C.esp[0] * S, C.esp[1] * S, dash('#0a7d3b')) + T(px(C.espX + C.esp[0] / 2), ty(C.espY + C.esp[1] / 2) + 4, 'ESP32');
+  s += R(px(C.espX), ty(C.espY + C.esp[1]), C.esp[0] * S, C.esp[1] * S, dash('#0a7d3b')) + T(px(C.espX + C.esp[0] / 2), ty(C.espY + C.esp[1] / 2) + 4, 'ESP32') + T(px(C.bay0 + C.bayOutX / 2), ty(C.espY + C.esp[1] + 12), 'power bank 167 x 80');
   s += R(px(C.outX), ty(C.outY / 2 + C.foot[1] / 2), C.foot[0] * S, C.foot[1] * S, sh) + R(px(C.outX + C.foot[0]), ty(C.outY / 2 + C.tube[0] / 2), (C.armOut - C.foot[0]) * S, C.tube[0] * S, sh) + R(px(podX), ty(C.outY / 2 + C.pod[1] / 2), C.pod[0] * S, C.pod[1] * S, sh) + R(px(podX + 7.5), ty(C.outY / 2 + 7.5), 25 * S, 15 * S, dash('#c0392b'));
-  s += T(px(C.outX - C.bayOutX / 2), ty(C.outY) - 8 + C.outY * S * 0 + 0, '', '') + T(px(C.bay0 + C.bayOutX / 2), ty(C.outY) + 16, 'electronics bay ' + f1(C.bayOutX) + ' x ' + f1(C.outY), 'font-size="11.5"');
+  s += T(px(C.outX - C.bayOutX / 2), ty(C.outY) - 8 + C.outY * S * 0 + 0, '', '') + T(px(C.bay0 + C.bayOutX / 2), ty(C.outY) - 8, 'electronics bay ' + f1(C.bayOutX) + ' x ' + f1(C.outY), 'font-size="11.5"');
   s += hd(px(0), px(C.outX), ty(0) + 34, f1(C.outX) + ' length', ty(0)) + hd(px(C.bay0), px(C.outX), ty(0) + 66, f1(C.bayOutX) + ' bay', ty(0) + 34) + hd(px(C.outX), px(armEnd), ty(0) + 66, '70 arm + pod', ty(C.outY / 2 - C.pod[1] / 2));
   s += vd(ty(C.outY), ty(0), px(0) - 26, f1(C.outY) + ' width', px(0)) ;
-  s += `<text x="${W / 2}" y="${H - 14}" text-anchor="middle" font-size="12" ${F}>Walls ${C.wall}, floor ${C.floor}, lid ${C.lid}. Sizes are the model's values (draft 8); the case is printed in PETG.</text></svg>`;
+  s += `<text x="${W / 2}" y="${H - 12}" text-anchor="middle" font-size="12" ${F}>Walls ${C.wall}, floor ${C.floor}, lid ${C.lid}. Sizes are the model's values (draft 8); the case is printed in PETG.</text></svg>`;
   return { w: W, h: H, svg: s };
 })();
 
