@@ -47,5 +47,19 @@
   "checked": "2026-11-04",
   "how": "Opened the article page on iopscience.iop.org and read the abstract, authors, volume and conference (FSSAT 4, 15-16 February 2023); DOI registry metadata matches (published 2023-09-01). Abstract: three DHT22 sensors with an ESP32 sending to Ubidots, compared with a thermo-hygrometer; RMSE 1.48 C and 3.18 %, correlations 0.81 and 0.85. The PDF itself was blocked to my script, so only the article page and abstract were read.",
   "used_for": "Limitation: a DHT22 with an ESP32 had errors larger than the datasheet figures against a reference instrument, so the accuracy check in this study's recommendations matters. A conference paper from a greenhouse setting, not a classroom."
+ },
+ {
+  "key": "lugto2026",
+  "apa": "Lugto, J. M. M., Caparroso, D. E., & Legaspi, J. O. (2026). Computational fluid dynamics (CFD)-based assessment of thermal comfort of public-school classroom in Canduman National High School: Building 1 Room 1. International Journal of Engineering Research & Technology, 15(11), IJERTV15IS110387. https://www.ijert.org/research/computational-fluid-dynamics-cfd-based-assessment-of-thermal-comfort-of-public-school-classroom-in-c-IJERTV15IS110387.pdf",
+  "checked": "2026-12-03",
+  "how": "Downloaded the PDF from ijert.org (6 pages) and read all of the text myself: title, three authors (Cebu Technological University-MC and DOST-NIR), IJERT Vol. 15 Issue 11, November 2026, paper ID IJERTV15IS110387 (no DOI and no page range are printed on the pages, so none is given). Read the abstract, methods (five days in January 2026, 11:35 AM to 4:00 PM, three locations, calibrated hygrometers checked by NRMSE) and results (average air temperature 29.74 C and relative humidity 59.11 % in the abstract; 29.74/29.90/29.58 C and 59.08/58.58/59.67 % at the three locations; the text says such humidity can inhibit evaporative cooling).",
+  "used_for": "Chapter 3: a comparison of the temperature and humidity of a Philippine public-school classroom (afternoon, January 2026) with the monitored room, and a statement that humid air inhibits evaporative cooling. Limits: one classroom, one week, a different month and different instruments; the journal (IJERT) is an open-access engineering journal that describes itself as peer-reviewed, and the school is named but its town is not stated in the pages read, so the paper does not give one."
+ },
+ {
+  "key": "sevillano2026",
+  "apa": "Sevillano, S. (2026, October 27). DepEd issues learning safety, continuity protocol vs very strong El Niño. Philippine News Agency. https://www.pna.gov.ph/article/deped-issues-learning-safety-continuity-protocol-vs-very-strong-el-nino",
+  "checked": "2026-12-03",
+  "how": "Downloaded the page from pna.gov.ph and read the whole article: dated 27 October 2026, author credit \"Stephanie Sevillano/PNA\" at the end. It reports DepEd Memorandum No. 64, series of 2026: school heads use daily indoor classroom temperature and humidity readings taken at 8 a.m., 12 noon and 2 p.m., and the 4H framework (Hayo below 27 C, Hinay 27 to 32 C, Hinga 33 to 41 C, Hinto 42 C and above). I did not read the memorandum itself, so the paper cites the news report, not the memorandum.",
+  "used_for": "Chapter 3: DepEd uses the same four heat index levels as the app and asks for indoor readings at 8 a.m., 12 noon and 2 p.m. It is a news report by the government news agency, not the official memorandum; the paper says so by naming it as a report."
  }
 ]
